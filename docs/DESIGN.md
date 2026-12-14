@@ -79,7 +79,8 @@ Framework fixes discovered during coursework are made **inside `.framework/`** (
 ├── units/
 │   ├── 01-homework-<topic>/     { WORK.json, PROGRESS.md, homework.qmd }
 │   ├── 02-presentation-<topic>/ { WORK.json, PROGRESS.md, talk.json, guide.qmd, points.md, storyboard.md, deck.html, asset/ }
-│   └── 03-paper-<topic>/        { WORK.json, PROGRESS.md, paper.qmd, chapters/, talks/<occasion>/, references.bib, refs/ }
+│   ├── 03-paper-<topic>/        { WORK.json, PROGRESS.md, paper.qmd, chapters/, talks/<occasion>/, references.bib, refs/ }
+│   └── 04-thesis-<topic>/       { WORK.json, PROGRESS.md, index.qmd, chapters/, proposal/ { proposal.qmd, cover.tex }, references.bib, refs/ }
 └── _output/                     # gitignored build products, named after the unit
 ```
 
@@ -89,6 +90,7 @@ Rules:
 1. **Unit names are `NN-<type>-<topic>`.** The number gives chronological order; the type is one of `preparation`, `homework`, `paper`, `journal`, `presentation`, `thesis`.
 1. **Status has two levels.** `STATUS.md` is the course index. Each unit's `PROGRESS.md` is its current-state summary; history belongs in `CHANGELOG.md`, so old work is not presented as current.
 1. **A thesis is a course repo with one unit.** No special case.
+1. **A thesis proposal (論文計畫書) is a directory of its thesis unit, `<unit>/proposal/`, not a unit** (*decided 2026-12-14*). The proposal is the thesis's first chapter in the making: it cites the same `references.bib` and `refs/` and answers to the same `DECISIONS.md`, so a separate unit would need every shared source promoted to the library and every decision kept twice. "Building on an earlier unit" below is for graded work that is frozen once handed in; a proposal is a milestone of work that goes on. `./fw proposal-init` scaffolds `proposal.qmd` and `cover.tex`; `./fw build <unit> --proposal` generates `proposal/_quarto.yml` and `_preamble.tex` from the unit's own thesis template (the book block replaced by a one-document project, class and citation settings kept), so there is no second pair of templates to keep in step and the proposal cannot drift from the thesis's citation style or heading scheme. `cover.tex` is filled once and then owned by the author, because programmes prescribe the cover's wording. What a proposal should contain is generic guidance in `assets/templates/thesis/proposal-protocol.md`; a school's or programme's own rules stay in the course repo (`COURSE.md`, `notes/`), as all institution-specific material does.
 1. **Milestone tags** are `<unit>/<label>`, for example `03-paper-final/draft-v1`.
 1. **Committed symlinks** replace `link-skills.sh`. Both agent skill directories point into the submodule, so a framework update updates every agent's skills at once. Symlinks in git need developer mode on Windows; *decided:* Windows is unsupported, and the README says so.
 

@@ -25,6 +25,7 @@
 * **篇章連貫（句句正確但論證跳躍）** → **`flow-check`** skill。對應 `/check_flow` 巨集。
 * **跨模型外部審稿／口試預演** → **`gpt-review`** skill。對應 `/gpt_review` 巨集。
 * **多處文字修改的落地方式** → **`safe-edit`** skill（精確比對的批次 payload → `./fw apply-edits` → 檢查關卡）。
+* **論文計畫書**（口試前提交的研究計畫，通過後成為第一章）→ 同目錄的 **`proposal-protocol.md`**：`./fw proposal-init` 建立、`./fw build <unit> --proposal` 轉出，各節寫法與哪些事要交給作者決定都在那裡。
 * **引文與改寫的界線** → `house-style` 的 `reference/content-integrity.md`（借用原文必加引號，其餘須真正改寫）。
 
 ---

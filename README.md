@@ -264,6 +264,8 @@ cd ~/homework/1142-asia-pacific-security
 
 Types: `preparation`, `homework`, `paper`, `journal`, `thesis`, `presentation` (`--variant thesis|reading-guide`). `unit-init` runs one build so you know the unit renders before you start writing.
 
+A thesis proposal (論文計畫書) lives inside its thesis unit too: `./fw proposal-init <unit>` creates `<unit>/proposal/` with a section skeleton and a cover page, and `./fw build <unit> --proposal` renders it with the thesis's own citation style, fonts and heading scheme. How to write each section is in `assets/templates/thesis/proposal-protocol.md`.
+
 A talk about a unit's manuscript lives inside the unit: `./fw talk-init <unit> --name <occasion> --model <file>` creates `<unit>/talks/<occasion>/` with the points and storyboard scaffolds.
 
 Course units can explicitly try the [JSON workflow experiment](docs/workflow.md): versioned tasks and decisions, bounded queries, generated status views, and handoff checks through `./fw`. It uses the Python standard library with no jq dependency; existing Markdown units keep their current workflow until migrated.

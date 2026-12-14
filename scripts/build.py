@@ -3,6 +3,7 @@
 
     ./fw build [<unit-or-talk>] [--target <file.qmd>] [--format pdf|html]
                [--no-bib-gate] [--no-progress-gate] [--no-deck-gate]
+    ./fw build <thesis-unit> --proposal
 
 Reads the unit's WORK.json, takes the matching template from
 assets/templates/<type>/, and writes two generated files into the unit
@@ -17,6 +18,12 @@ then runs `quarto render` in the unit and copies the output to
 <course>/_output/<unit-name>.<format>. The format is WORK.json's "format"
 ("pdf" when absent); --format overrides it once. HTML is one self-contained
 file, offered only by templates that ship an html.yml (homework).
+
+--proposal builds <unit>/proposal/proposal.qmd, the thesis proposal that
+`./fw proposal-init` scaffolds, to <course>/_output/<unit-name>-proposal.pdf.
+Its _quarto.yml and _preamble.tex are generated into proposal/ from the unit's
+own thesis template, so the proposal prints with the citation style, fonts and
+heading scheme of the thesis it will become the first chapter of.
 
 HTML talks are hand-authored deck.html files printed from a browser. Passing a
 root presentation unit or a ``talks/<occasion>/`` directory runs the deck gate
@@ -52,6 +59,7 @@ PLACEHOLDERS = {
 CITATION_TYPES = ("paper", "journal", "thesis")
 APA_ZH_TYPES = ("paper", "thesis")
 GEN_YML, GEN_PREAMBLE = "_quarto.yml", "_preamble.tex"
+PROPOSAL_DIR, PROPOSAL_QMD, PROPOSAL_COVER = "proposal", "proposal.qmd", "cover.tex"
 GEN_BIB_ZH, GEN_BIB_EN = "_bib-zh.bib", "_bib-en.bib"
 GEN_JSON_ZH, GEN_JSON_EN = "_bib-zh.json", "_bib-en.json"
 FORMATS = ("pdf", "html")
@@ -245,7 +253,46 @@ def add_html_format(yml: str, tdir: Path, ptype: str) -> str:
     return re.sub(r"^format:\n", lambda m: m.group(0) + lines, yml, count=1, flags=re.M)
 
 
-def generate(unit: Path, root: Path, work: dict, fmt: str = "pdf", target: str | None = None) -> None:
+def rebase_bibliography(block: str, unit: Path, base: Path) -> str:
+    """Re-point the unit-relative paths of a bibliography: block at `base`."""
+    return re.sub(r"^(  (?:- |\w+: ))(.+)$",
+                  lambda m: m.group(1) + os.path.relpath(unit / m.group(2), base),
+                  block, flags=re.M)
+
+
+def proposal_yaml(yml: str, work: dict) -> str:
+    """Turn the thesis project settings into a one-document project for the proposal.
+
+    Everything below the book block (citation filters, CSL, language strings,
+    the pdf format) is kept as the thesis has it; a second template for the
+    proposal would have to be kept in step with two thesis templates by hand.
+    The project becomes `default` because a book project renders every chapter
+    and cannot render one file on its own; the class stays `book`, so the
+    proposal's single `#` heading prints as 第一章 with the thesis's section
+    numbering. `oneside` avoids the blank left-hand pages a two-sided book puts
+    after the cover and the table of contents in a document this short. The
+    cover is the author's cover.tex, since institutions prescribe its wording.
+    """
+    head = ("project:\n  type: default\n  output-dir: _output\n\n"
+            f'title-meta: "{yaml_escape(str(work.get("title", "")))}"\n'
+            f'author-meta: "{yaml_escape(str(work.get("author", "")))}"\n')
+    yml, n = re.subn(r"\Aproject:\n(?:[ \t]+.*\n)*\n*book:\n(?:[ \t]+.*\n)*", head, yml)
+    if not n:
+        sys.exit("the thesis template no longer starts with project: and book: blocks; "
+                 "update proposal_yaml in scripts/build.py")
+    yml, n = re.subn(r"^(    documentclass: book\n)",
+                     r"\1    classoption: [oneside]\n    include-before-body:\n"
+                     rf"      - {PROPOSAL_COVER}\n", yml, count=1, flags=re.M)
+    if not n:
+        sys.exit("the thesis template no longer sets documentclass: book; "
+                 "update proposal_yaml in scripts/build.py")
+    return yml
+
+
+def generate(unit: Path, root: Path, work: dict, fmt: str = "pdf", target: str | None = None,
+             base: Path | None = None) -> None:
+    """Write _quarto.yml and _preamble.tex into `base`: the unit, or its proposal/ directory."""
+    base = base or unit
     ptype = work["type"]
     tdir = FRAMEWORK / "assets" / "templates" / ptype
     # apa-zh (《遠景基金會季刊》撰稿規範) exists for the two types whose templates
@@ -256,7 +303,7 @@ def generate(unit: Path, root: Path, work: dict, fmt: str = "pdf", target: str |
     if not template.is_file():
         sys.exit(f"no template for type '{ptype}' at {template}")
 
-    fw_rel = os.path.relpath(FRAMEWORK, unit)
+    fw_rel = os.path.relpath(FRAMEWORK, base)
     yml = template.read_text(encoding="utf-8")
     if ptype == "presentation" and work.get("variant") == "reading-guide":
         yml = yml.replace("    - draft.qmd", "    - guide.qmd")
@@ -269,11 +316,11 @@ def generate(unit: Path, root: Path, work: dict, fmt: str = "pdf", target: str |
         yml = re.sub(r"^csl: .*$", "csl: {{FW}}/assets/chicago-fullnote-bibliography.csl",
                      yml, count=1, flags=re.M)
 
-    # The preamble carries a font path LaTeX resolves from the unit directory,
-    # so it has to be generated per unit too.
+    # The preamble carries a font path LaTeX resolves from the directory it
+    # renders in, so it has to be generated there too.
     pre = tdir / "preamble.tex"
     if pre.is_file():
-        (unit / GEN_PREAMBLE).write_text(
+        (base / GEN_PREAMBLE).write_text(
             "% Generated by ./fw build. Do not edit.\n"
             + pre.read_text(encoding="utf-8").replace("{{FW}}", fw_rel), encoding="utf-8")
         yml = yml.replace(f"{{{{FW}}}}/assets/templates/{ptype}/preamble.tex", GEN_PREAMBLE)
@@ -281,12 +328,18 @@ def generate(unit: Path, root: Path, work: dict, fmt: str = "pdf", target: str |
 
     # Replace whatever bibliography block the template has with both tiers.
     yml = re.sub(r"^bibliography:.*\n(?:[ \t]+.*\n)*", "", yml, flags=re.M)
-    yml = yml.rstrip("\n") + "\n\n" + bibliography_yaml(unit, root, apa_zh)
-    yml = splice_chapters(yml, unit)
-    yml = add_render_target(yml, target)
-    if fmt == "html":
-        yml = add_html_format(yml, tdir, ptype)
-    (unit / GEN_YML).write_text(
+    bib = bibliography_yaml(unit, root, apa_zh)
+    if base != unit:
+        # The split files stay in the unit, where the thesis build writes the
+        # same ones; the proposal reads them from one directory down.
+        yml = proposal_yaml(yml.rstrip("\n") + "\n\n" + rebase_bibliography(bib, unit, base), work)
+    else:
+        yml = yml.rstrip("\n") + "\n\n" + bib
+        yml = splice_chapters(yml, unit)
+        yml = add_render_target(yml, target)
+        if fmt == "html":
+            yml = add_html_format(yml, tdir, ptype)
+    (base / GEN_YML).write_text(
         "# Generated by ./fw build from " + rel(template, FRAMEWORK) + ". Do not edit.\n" + yml,
         encoding="utf-8")
 
@@ -457,15 +510,17 @@ def output_format(work: dict, argv: list[str]) -> str:
     return fmt
 
 
-def render(unit: Path, root: Path, target: str | None, fmt: str = "pdf") -> None:
-    dirs = (unit / "_output", unit)
+def render(unit: Path, root: Path, target: str | None, fmt: str = "pdf",
+           base: Path | None = None) -> None:
+    base = base or unit
+    dirs = (base / "_output", base)
     before = {p: p.stat().st_mtime_ns for d in dirs for p in d.glob(f"*.{fmt}")}
     # PDF renders the template's own format (beamer for the presentation
     # fallback, or whatever a target's front matter names), so only HTML is
     # asked for by name.
     cmd = ["quarto", "render"] + ([target] if target else []) + (["--to", "html"] if fmt == "html" else [])
-    print(f"→ {' '.join(cmd)}   (in {rel(unit, root)}/)")
-    r = subprocess.run(cmd, cwd=unit, env=pandoc_env())
+    print(f"→ {' '.join(cmd)}   (in {rel(base, root)}/)")
+    r = subprocess.run(cmd, cwd=base, env=pandoc_env())
     if r.returncode:
         sys.exit(r.returncode)
     fresh = [p for d in dirs for p in d.glob(f"*.{fmt}") if before.get(p) != p.stat().st_mtime_ns]
@@ -487,6 +542,11 @@ def main() -> None:
             sys.exit("--target needs a filename")
         target = argv[i + 1]
         del argv[i:i + 2]
+    proposal = "--proposal" in argv
+    if proposal:
+        argv.remove("--proposal")
+        if target:
+            sys.exit("--proposal builds proposal/proposal.qmd; it takes no --target")
     fmt_args = argv[argv.index("--format"):argv.index("--format") + 2] if "--format" in argv else []
     positional = [a for a in argv if not a.startswith("--") and a not in fmt_args]
     root = course_root()
@@ -517,6 +577,24 @@ def main() -> None:
 
     if work.get("type") == "presentation" and not (target and target.endswith(".qmd")):
         sys.exit(f"no deck at {rel(unit / 'deck.html', root)} — scaffold one with ./fw unit-init")
+
+    if proposal:
+        pdir = unit / PROPOSAL_DIR
+        if not (FRAMEWORK / "assets" / "templates" / work["type"] / "proposal").is_dir():
+            sys.exit(f"a {work['type']} unit has no proposal; --proposal is for thesis units")
+        if not (pdir / PROPOSAL_QMD).is_file():
+            sys.exit(f"no proposal at {rel(pdir / PROPOSAL_QMD, root)} — scaffold one with "
+                     f"./fw proposal-init {unit.name}")
+        if "--format" in argv:
+            sys.exit("--proposal builds a PDF; it takes no --format")
+        if not (pdir / PROPOSAL_COVER).is_file():
+            sys.exit(f"no cover at {rel(pdir / PROPOSAL_COVER, root)} — the proposal's project "
+                     "includes it before the body; restore it from "
+                     f"assets/templates/{work['type']}/proposal/{PROPOSAL_COVER}")
+        bib_gate(unit, work)
+        generate(unit, root, work, "pdf", base=pdir)
+        render(unit, root, PROPOSAL_QMD, "pdf", base=pdir)
+        return
 
     fmt = output_format(work, argv)
     bib_gate(unit, work)

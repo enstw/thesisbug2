@@ -22,7 +22,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _paths import rel, resolve_talk  # noqa: E402
+from _paths import rel, resolve_talk, usage_on_help  # noqa: E402
 
 SKIP_TAGS = {"style", "script", "defs", "template", "title"}
 # Elements that start a new line in the extracted text. Table cells get a
@@ -112,6 +112,7 @@ def render(deck_name: str, texts: list[str]) -> str:
 
 
 def main() -> None:
+    usage_on_help(__doc__)
     args = sys.argv[1:]
     out = None
     if "--out" in args:

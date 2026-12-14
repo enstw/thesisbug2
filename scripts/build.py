@@ -45,7 +45,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FRAMEWORK = HERE.parent
 sys.path.insert(0, str(HERE))
-from _paths import (course_root, find_talk, library, rel, resolve_unit,
+from _paths import (course_root, find_talk, library, rel, resolve_unit, usage_on_help,
                     talk_config, talk_model_files)  # noqa: E402
 from _deck import notes_source, unmanaged_notes  # noqa: E402
 from _deck_content import density  # noqa: E402
@@ -534,6 +534,7 @@ def render(unit: Path, root: Path, target: str | None, fmt: str = "pdf",
 
 
 def main() -> None:
+    usage_on_help(__doc__)
     argv = sys.argv[1:]
     target = None
     if "--target" in argv:

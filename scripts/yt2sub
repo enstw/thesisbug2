@@ -22,12 +22,12 @@ FORCE_WHISPER=0
 
 usage() {
     echo "Usage: $0 [--whisper] <youtube-url|audio-file> [output-dir]" >&2
-    exit 1
+    exit "${1:-1}"
 }
 
 case "${1:-}" in
     --whisper|--force-whisper) FORCE_WHISPER=1; shift ;;
-    -h|--help) usage ;;
+    -h|--help) usage 0 ;;
 esac
 [ $# -ge 1 ] || usage
 

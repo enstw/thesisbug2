@@ -22,6 +22,19 @@ UNIT_MARKER = "WORK.json"
 TALK_MARKER = "talk.json"
 
 
+def usage_on_help(doc: str | None) -> None:
+    """Print a command's usage and stop when it was asked for help.
+
+    For the commands that read sys.argv themselves; call it first in main().
+    Without it `--help` is either taken for a unit name ("not a unit: --help")
+    or dropped as an unknown flag, and the command then runs on whichever unit
+    it resolves: `./fw build --help` typed inside a unit started a build.
+    """
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print((doc or "").strip())
+        sys.exit(0)
+
+
 def course_root(start: Path | None = None) -> Path:
     """Nearest ancestor that holds .framework/ or units/.
 

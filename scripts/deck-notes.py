@@ -41,7 +41,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _deck import TEMPLATES, is_knowledge_file, notes_source, unmanaged_notes  # noqa: E402
-from _paths import course_root, rel, resolve_talk, talk_model_files  # noqa: E402
+from _paths import course_root, rel, resolve_talk, talk_model_files, usage_on_help  # noqa: E402
 
 NOTES_MD, GLOSSARY, QA = "speaker-notes.md", "notes/glossary.md", "notes/qa.md"
 REFS_COLUMN = "名詞與提問"
@@ -369,6 +369,7 @@ def init(unit: Path, talk: Path, root: Path) -> None:
 
 
 def main() -> None:
+    usage_on_help(__doc__)
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     root = course_root()
     unit, talk = resolve_talk(args[0] if args else None)

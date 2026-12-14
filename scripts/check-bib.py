@@ -51,7 +51,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _paths import course_root, library, list_units, rel, resolve_unit  # noqa: E402
+from _paths import course_root, library, list_units, rel, resolve_unit, usage_on_help  # noqa: E402
 
 # ── Patterns ─────────────────────────────────────────────────────────────────
 
@@ -336,6 +336,7 @@ def audit_append_only_check(refs_dir: Path) -> int:
 # ── Report ───────────────────────────────────────────────────────────────────
 
 def main() -> None:
+    usage_on_help(__doc__)
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = {a.split("=", 1)[0] for a in sys.argv[1:] if a.startswith("--")}
     assert_arg = None  # None=off · ""=use WORK.json · "L2"/"2"=explicit

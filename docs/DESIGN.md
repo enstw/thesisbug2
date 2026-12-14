@@ -195,6 +195,8 @@ Regression cases live in [test_workflow.py](../tests/test_workflow.py); the CI m
 
 `fw` is a small script `course-init` writes at the course root; it forwards to `.framework/scripts/<command>`. When `<unit>` is omitted, the unit is the nearest `WORK.json` above the working directory; from the course root with no unit given, `fw` lists the units and exits, so nothing acts on the wrong unit by accident.
 
+*Decided (2026-12-14):* every command answers `--help` (and `-h`) by printing its usage and doing nothing else. An agent that is unsure of a command's arguments asks for help first, and six commands that read `sys.argv` themselves did not know the flag: `check-zh-variants --help` answered "not a unit: --help", and `build`, `check-bib`, `check-citations` and `deck-notes` dropped it as an unknown flag and went on to run on whichever unit they resolved, so `./fw build --help` typed inside a unit started a build. Those commands now call `usage_on_help(__doc__)` from `scripts/_paths.py` first in `main()`; a command that uses `argparse` already has the flag. `tests/test_help.py` runs every command in `scripts/` with both spellings from inside a unit and fails on a non-zero exit, on empty output, or on any file written, so a new command cannot ship without it.
+
 Skills write unit paths with a literal `<unit>/` prefix (`<unit>/refs/<key>.md`, `<unit>/references.bib`) and shared paths as `library/…`. A source's transcript is therefore `<unit>/refs/<key>.md` until it is promoted and `library/refs/<key>.md` after; skills say "the source's `refs/<key>.md`" where either may apply.
 
 ### Agent compatibility

@@ -33,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _paths import course_root, list_units, rel, resolve_unit  # noqa: E402
+from _paths import course_root, list_units, rel, resolve_unit, usage_on_help  # noqa: E402
 
 ENTRY = re.compile(r"^\s*[-*]\s*\[?((?:19|20)\d\d-\d\d-\d\d)\]?\s*[-–—:：]?\s*(.*)$")
 SNIPPET = 60          # characters of context on each side of a hit
@@ -80,8 +80,9 @@ def split_unit(args: list[str]) -> tuple[str | None, list[str]]:
 
 
 def main() -> None:
+    usage_on_help(__doc__)
     raw = sys.argv[1:]
-    if not raw or raw[0] in ("-h", "--help"):
+    if not raw:
         sys.exit(__doc__.strip())
     unit_arg, rest = split_unit(raw)
     ap = argparse.ArgumentParser(prog="fw log", add_help=False)

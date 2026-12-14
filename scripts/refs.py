@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _paths import course_root, library, list_units, rel  # noqa: E402
+from _paths import course_root, library, list_units, rel, usage_on_help  # noqa: E402
 
 BIB = "references.bib"
 CITE_RE = r"(?<![\w@])@{key}(?![\w:.-]*[\w])"
@@ -206,6 +206,7 @@ def cmd_promote(root: Path, key: str) -> int:
 
 
 def main() -> int:
+    usage_on_help(__doc__)
     argv = sys.argv[1:]
     if len(argv) != 2 or argv[0] not in ("where", "promote"):
         print(__doc__.strip())

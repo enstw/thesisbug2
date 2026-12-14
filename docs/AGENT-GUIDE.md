@@ -37,7 +37,7 @@ Run everything from the course root through the dispatcher:
 
 A thesis proposal (論文計畫書) is part of its thesis unit, not a unit of its own: `./fw proposal-init <unit>` scaffolds `<unit>/proposal/` and `./fw build <unit> --proposal` renders it. Read `.framework/assets/templates/thesis/proposal-protocol.md` before writing one; it says which decisions (sections, hypotheses, method names) are the author's to make.
 
-`<unit>` may be a path or a bare unit name. Without it, the unit is the nearest `WORK.json` above your working directory; from the course root `fw` lists the units and stops rather than guessing. A skill may name a command that this framework version does not have yet — `./fw help` is the truth, so say a gate was not run when its command is missing; never report it as passed.
+`<unit>` may be a path or a bare unit name. Without it, the unit is the nearest `WORK.json` above your working directory; from the course root `fw` lists the units and stops rather than guessing. `./fw <command> --help` prints that command's arguments and changes nothing; ask it before guessing, since several commands take a unit and not a file. A skill may name a command that this framework version does not have yet — `./fw help` is the truth, so say a gate was not run when its command is missing; never report it as passed.
 
 ## Skills
 

@@ -27,7 +27,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _paths import citation_files, course_root, library, list_units, rel, resolve_unit  # noqa: E402
+from _paths import (citation_files, course_root, library, list_units, rel,  # noqa: E402
+                    resolve_unit, usage_on_help)
 
 CITATION_RE = re.compile(r"(?<![\w@])@([a-zA-Z0-9_:.-]+)")
 # Quarto cross-references share the @ syntax but are not citations.
@@ -91,6 +92,7 @@ def missing_fields(info: dict) -> list[str]:
 
 
 def main() -> None:
+    usage_on_help(__doc__)
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     root = course_root()
     unit = resolve_unit(args[0] if args else None)

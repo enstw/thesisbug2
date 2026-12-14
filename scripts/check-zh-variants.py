@@ -37,7 +37,7 @@ import re
 from pathlib import Path as _P
 
 sys.path.insert(0, str(_P(__file__).resolve().parent))
-from _paths import prose_files, resolve_unit  # noqa: E402
+from _paths import prose_files, resolve_unit, usage_on_help  # noqa: E402
 import unicodedata
 from pathlib import Path
 
@@ -122,6 +122,7 @@ def scan(root):
 
 
 def main():
+    usage_on_help(__doc__)
     root = resolve_unit(sys.argv[1] if len(sys.argv) > 1 else None)
     problems, full = scan(root)
     if not full:

@@ -10,13 +10,28 @@
 | :--- | :--- |
 | 在論文 unit 裡建立計畫書 | `./fw proposal-init <unit>` |
 | 轉出 PDF | `./fw build <unit> --proposal`（產出在 `_output/<unit>-proposal.pdf`） |
+| 版面與論文不同 | 把設定寫在 `<unit>/proposal/layout.yml`（見下） |
 | 計字數 | `./fw count-zh <unit>/proposal/proposal.qmd` |
 | 檢查引用 | `./fw check-citations <unit>`、`./fw check-bib <unit>` |
 | 口試簡報 | `./fw talk-init <unit> --name <場次> --model proposal/proposal.qmd` |
 
 計畫書放在論文 unit 的 `proposal/` 之下，不另開 unit。理由：計畫書通過後就改寫成論文第一章，它引用的是同一份 `references.bib` 與 `refs/`，受同一份 `DECISIONS.md` 約束；分成兩個 unit，來源要全部搬到共用層，裁定也要記兩份。
 
-`proposal/_quarto.yml` 與 `_preamble.tex` 由建置指令依論文的範本產生，所以計畫書的引用格式、字型與標題層級一定和論文相同，不要手改這兩個檔。`cover.tex` 歸作者，建置不會覆寫。
+`proposal/_quarto.yml` 與 `_preamble.tex` 由建置指令依論文的範本產生，所以計畫書的引用格式、字型與標題層級預設和論文相同。這兩個檔每次建置都重寫，手改會被蓋掉，不要手改。`cover.tex` 歸作者，建置不會覆寫。
+
+系所對計畫書的版面另有規定時（例如不分章、不放目錄、標題編號另有樣式、內文字級不同），把設定寫在 `proposal/layout.yml`。這個檔歸作者，建置不會產生也不會覆寫；有這個檔時，Quarto 把它疊在產生的設定之上：清單（`include-in-header`、`classoption`）是接在後面，其餘設定是取代。要改標題的樣式，就在 `include-in-header` 列一個自己的 `.tex` 檔，它在論文的標題設定之後載入，可以重新定義編號與字級；論文的標題檔已經定義過的巨集要用 `\renewcommand` 或 `\providecommand`，用 `\newcommand` 會因重複定義而轉檔失敗。理由：另備一份手寫的專案檔也做得到，但引用格式、字型路徑與書目分檔從此都要自己跟著框架更新，漏掉時建置不會報錯。
+
+```yaml
+# proposal/layout.yml：只寫與論文不同的設定
+format:
+  pdf:
+    classoption: [12pt]
+    include-in-header:
+      - headings.tex        # 作者自己的標題樣式，放在 proposal/ 之下
+    toc: false
+```
+
+正文引用的鍵若在書目裡找不到，建置會停下來並列出是哪幾個鍵。理由：Quarto 遇到這種引用仍然轉檔成功，只在 PDF 裡印成 `(key?)`，不逐頁讀就不會發現。
 
 ## 動筆之前先查清楚
 
@@ -24,7 +39,8 @@
 
 1. **節次與篇幅**：系所有沒有規定計畫書要有哪些節、多少字。
 1. **封面**：系所通常有規定的封面樣式，照它改 `cover.tex`。
-1. **引用格式與標題層級**：與論文相同；在建立論文 unit 時就該定下來。
+1. **引用格式**：與論文相同；在建立論文 unit 時就該定下來。
+1. **版面**：系所對計畫書的標題層級、目錄與字級有沒有另外的規定或範本。有的話寫進 `proposal/layout.yml`，沒有就照論文的版面。
 1. **口試流程**：申請期限、委員人數與資格、計畫書要提前多久送到委員手上（紙本或電子檔）、發表時間多長、當天要帶的表單。
 1. **通過之後**：多久之後才能申請學位口試。
 1. **生成式 AI 的使用**：學校有沒有要求揭露，揭露的格式是什麼。

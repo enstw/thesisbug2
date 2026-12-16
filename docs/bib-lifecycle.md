@@ -190,3 +190,7 @@ heuristic survives only for keys that carry no `local_status` yet.
   turns N non-converging audits into one convergent process.
 
 `init.py` seeds `required_bib_level: 1` for new citation-bearing works.
+
+The same build also refuses a cited key that has no entry in the unit's bib
+or the library (override once with `--no-citation-gate`), because Quarto
+renders such a citation as `(key?)` and still exits 0.

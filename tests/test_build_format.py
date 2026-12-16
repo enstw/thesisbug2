@@ -33,6 +33,22 @@ class PandocEnvTests(unittest.TestCase):
                 unittest.mock.patch.object(build, "pandoc_takes_cap", return_value=False):
             self.assertNotIn("GHCRTS", build.pandoc_env())
 
+    def test_quarto_is_pointed_at_a_browser_it_would_not_find(self):
+        brave = "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+        with unittest.mock.patch.dict("os.environ", clear=True), \
+                unittest.mock.patch.object(build, "pandoc_takes_cap", return_value=True), \
+                unittest.mock.patch.object(build, "chromium", return_value=brave):
+            self.assertEqual(build.pandoc_env()["QUARTO_CHROMIUM"], brave)
+
+    def test_the_authors_own_browser_wins_and_none_found_sets_nothing(self):
+        with unittest.mock.patch.dict("os.environ", {"QUARTO_CHROMIUM": "/mine"}), \
+                unittest.mock.patch.object(build, "chromium", return_value="/found"):
+            self.assertEqual(build.pandoc_env()["QUARTO_CHROMIUM"], "/mine")
+        with unittest.mock.patch.dict("os.environ", clear=True), \
+                unittest.mock.patch.object(build, "pandoc_takes_cap", return_value=True), \
+                unittest.mock.patch.object(build, "chromium", return_value=None):
+            self.assertNotIn("QUARTO_CHROMIUM", build.pandoc_env())
+
     def test_probe_reads_the_refusal(self):
         refused = subprocess.CompletedProcess([], 1, "", "pandoc: unknown RTS option: -xr64G\n")
         with unittest.mock.patch.object(build, "_takes_cap", None), \

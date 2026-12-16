@@ -304,6 +304,9 @@ def manuscript_files(unit: Path) -> list[Path]:
     return out
 
 
+KNOWLEDGE_FILES = ("speaker-notes.md", "notes/glossary.md", "notes/qa.md")
+
+
 def citation_files(unit: Path) -> list[Path]:
     """Files whose citations are part of the unit's authored factual layer.
 
@@ -320,7 +323,7 @@ def citation_files(unit: Path) -> list[Path]:
         for f in (qmd.resolve(), *included_files(qmd, unit)):
             if f not in out:
                 out.append(f)
-    for name in ("speaker-notes.md", "notes/glossary.md", "notes/qa.md"):
+    for name in KNOWLEDGE_FILES:
         path = (unit / name).resolve()
         if path.is_file() and path not in out:
             out.append(path)

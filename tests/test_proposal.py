@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -140,6 +141,52 @@ class ProposalTests(unittest.TestCase):
         self.assertTrue((unit / build.GEN_BIB_ZH).is_file(), "the split files stay in the unit")
         self.assertIn("apa-zh/headings.tex", yml, "the proposal numbers 第一章／第一節 as the thesis does")
         self.assertIn("multibib.lua", yml)
+
+    def test_layout_file_is_merged_only_when_the_author_keeps_one(self):
+        _, yml = self.generated()
+        self.assertNotIn("metadata-files", yml)
+        unit, work = self.unit("02-thesis-layout")
+        pdir = unit / "proposal"
+        pdir.mkdir()
+        (pdir / "layout.yml").write_text("format:\n  pdf:\n    toc: false\n", encoding="utf-8")
+        build.generate(unit, self.root, work, "pdf", base=pdir)
+        yml = (pdir / build.GEN_YML).read_text(encoding="utf-8")
+        self.assertIn("project:\n  type: default\n  output-dir: _output\n\n"
+                      "metadata-files:\n  - layout.yml\n", yml)
+        self.assertEqual((pdir / "layout.yml").read_text(encoding="utf-8"),
+                         "format:\n  pdf:\n    toc: false\n", "the layout file is the author's")
+
+    def cited(self, proposal_text, chapter_text="# 緒論\n"):
+        unit, work = self.unit()
+        (unit / "proposal").mkdir()
+        (unit / "proposal/proposal.qmd").write_text(proposal_text, encoding="utf-8")
+        (unit / "chapters").mkdir()
+        (unit / "chapters/01-introduction.qmd").write_text(chapter_text, encoding="utf-8")
+        (unit / "speaker-notes.md").write_text("## K1\n\n- 備查 [@only_spoken]\n", encoding="utf-8")
+        return unit, work
+
+    def test_a_citation_with_no_entry_blocks_the_build_that_prints_it(self):
+        unit, work = self.cited("甲說 [@zh_one]，乙說 [@zh_typo]。\n")
+        with self.assertRaises(SystemExit) as blocked:
+            build.citation_gate(unit, self.root, work, proposal=True)
+        self.assertIn("@zh_typo  <- proposal/proposal.qmd", str(blocked.exception))
+        self.assertNotIn("zh_one", str(blocked.exception))
+        self.assertNotIn("only_spoken", str(blocked.exception), "knowledge points are in no PDF")
+        build.citation_gate(unit, self.root, work)  # the thesis itself cites nothing missing
+
+    def test_each_build_answers_for_its_own_files(self):
+        unit, work = self.cited("甲說 [@zh_one]。\n", "# 緒論\n\n見 @en_typo 與圖 @fig-one。\n")
+        build.citation_gate(unit, self.root, work, proposal=True)
+        with self.assertRaises(SystemExit) as blocked:
+            build.citation_gate(unit, self.root, work)
+        self.assertIn("@en_typo  <- chapters/01-introduction.qmd", str(blocked.exception))
+        self.assertNotIn("fig-one", str(blocked.exception))
+
+    def test_citation_gate_can_be_skipped_once_and_leaves_other_types_alone(self):
+        unit, work = self.cited("乙說 [@zh_typo]。\n")
+        with unittest.mock.patch.object(sys, "argv", ["build.py", "--no-citation-gate"]):
+            build.citation_gate(unit, self.root, work, proposal=True)
+        build.citation_gate(unit, self.root, {**work, "type": "homework"}, proposal=True)
 
     def test_thesis_build_is_unchanged(self):
         unit, work = self.unit()

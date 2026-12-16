@@ -2,7 +2,8 @@
 """Build one unit to PDF (or HTML).
 
     ./fw build [<unit-or-talk>] [--target <file.qmd>] [--format pdf|html]
-               [--no-bib-gate] [--no-progress-gate] [--no-deck-gate]
+               [--no-bib-gate] [--no-citation-gate] [--no-progress-gate]
+               [--no-deck-gate]
     ./fw build <thesis-unit> --proposal
 
 Reads the unit's WORK.json, takes the matching template from
@@ -23,7 +24,15 @@ file, offered only by templates that ship an html.yml (homework).
 `./fw proposal-init` scaffolds, to <course>/_output/<unit-name>-proposal.pdf.
 Its _quarto.yml and _preamble.tex are generated into proposal/ from the unit's
 own thesis template, so the proposal prints with the citation style, fonts and
-heading scheme of the thesis it will become the first chapter of.
+heading scheme of the thesis it will become the first chapter of. Where a
+programme prescribes another layout for the proposal (no chapter level, no
+table of contents, its own heading numbers), the author writes those settings
+in proposal/layout.yml; when that file exists the generated project names it
+under metadata-files, and Quarto merges it over the generated settings.
+
+A citation-bearing unit is not rendered while a file of the build cites a key
+with no entry in the unit's references.bib or the library: the render would
+succeed and print the citation as (key?). --no-citation-gate skips this once.
 
 HTML talks are hand-authored deck.html files printed from a browser. Passing a
 root presentation unit or a ``talks/<occasion>/`` directory runs the deck gate
@@ -34,6 +43,7 @@ its attached talks are checked individually by naming their directories.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -45,8 +55,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FRAMEWORK = HERE.parent
 sys.path.insert(0, str(HERE))
-from _paths import (course_root, find_talk, library, rel, resolve_unit, usage_on_help,
-                    talk_config, talk_model_files)  # noqa: E402
+from _paths import (KNOWLEDGE_FILES, course_root, find_talk, library, rel, resolve_unit,
+                    usage_on_help, talk_config, talk_model_files)  # noqa: E402
 from _deck import notes_source, unmanaged_notes  # noqa: E402
 from _deck_content import density  # noqa: E402
 from _deck_outline import extract_storyboard_rows  # noqa: E402
@@ -60,6 +70,7 @@ CITATION_TYPES = ("paper", "journal", "thesis")
 APA_ZH_TYPES = ("paper", "thesis")
 GEN_YML, GEN_PREAMBLE = "_quarto.yml", "_preamble.tex"
 PROPOSAL_DIR, PROPOSAL_QMD, PROPOSAL_COVER = "proposal", "proposal.qmd", "cover.tex"
+PROPOSAL_LAYOUT = "layout.yml"
 GEN_BIB_ZH, GEN_BIB_EN = "_bib-zh.bib", "_bib-en.bib"
 GEN_JSON_ZH, GEN_JSON_EN = "_bib-zh.json", "_bib-en.json"
 FORMATS = ("pdf", "html")
@@ -101,11 +112,31 @@ def pandoc_takes_cap() -> bool:
     return _takes_cap
 
 
+MAC_BROWSERS = ("Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser")
+LINUX_BROWSERS = ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser")
+
+
+def chromium() -> str | None:
+    """A Chromium-family browser on this machine, for Quarto to draw diagrams with."""
+    for name in MAC_BROWSERS:
+        binary = Path("/Applications") / f"{name}.app" / "Contents" / "MacOS" / name
+        if binary.is_file():
+            return str(binary)
+    return next((found for found in map(shutil.which, LINUX_BROWSERS) if found), None)
+
+
 def pandoc_env() -> dict[str, str]:
     """Environment for running pandoc or quarto (which runs pandoc)."""
-    if "GHCRTS" in os.environ or not pandoc_takes_cap():
-        return dict(os.environ)
-    return {"GHCRTS": GHCRTS, **os.environ}
+    env = dict(os.environ)
+    if "GHCRTS" not in env and pandoc_takes_cap():
+        env["GHCRTS"] = GHCRTS
+    # With Brave as the only browser installed, Quarto 1.11.9 stops a PDF that has a
+    # Mermaid block at "Chrome not found" (observed 2026-12-17); QUARTO_CHROMIUM names one.
+    if "QUARTO_CHROMIUM" not in env:
+        browser = chromium()
+        if browser:
+            env["QUARTO_CHROMIUM"] = browser
+    return env
 
 
 def yaml_escape(value: str) -> str:
@@ -260,7 +291,7 @@ def rebase_bibliography(block: str, unit: Path, base: Path) -> str:
                   block, flags=re.M)
 
 
-def proposal_yaml(yml: str, work: dict) -> str:
+def proposal_yaml(yml: str, work: dict, layout: bool = False) -> str:
     """Turn the thesis project settings into a one-document project for the proposal.
 
     Everything below the book block (citation filters, CSL, language strings,
@@ -272,8 +303,19 @@ def proposal_yaml(yml: str, work: dict) -> str:
     numbering. `oneside` avoids the blank left-hand pages a two-sided book puts
     after the cover and the table of contents in a document this short. The
     cover is the author's cover.tex, since institutions prescribe its wording.
+
+    `layout` is whether the author keeps a layout.yml beside the proposal.
+    Programmes prescribe a proposal's layout as they do its cover, and it can
+    differ from the thesis's (no chapter level, no table of contents, other
+    heading numbers); without a place for those settings such a unit has to
+    keep a hand-written project file and loses everything generated here.
+    Quarto merges a metadata file over the project's own settings: a list
+    (include-in-header, classoption) is appended to, anything else is replaced
+    (Quarto 1.11.9, observed 2026-12-17). So a heading file listed there loads
+    after the thesis's and can redefine what it set.
     """
     head = ("project:\n  type: default\n  output-dir: _output\n\n"
+            + (f"metadata-files:\n  - {PROPOSAL_LAYOUT}\n\n" if layout else "") +
             f'title-meta: "{yaml_escape(str(work.get("title", "")))}"\n'
             f'author-meta: "{yaml_escape(str(work.get("author", "")))}"\n')
     yml, n = re.subn(r"\Aproject:\n(?:[ \t]+.*\n)*\n*book:\n(?:[ \t]+.*\n)*", head, yml)
@@ -332,7 +374,8 @@ def generate(unit: Path, root: Path, work: dict, fmt: str = "pdf", target: str |
     if base != unit:
         # The split files stay in the unit, where the thesis build writes the
         # same ones; the proposal reads them from one directory down.
-        yml = proposal_yaml(yml.rstrip("\n") + "\n\n" + rebase_bibliography(bib, unit, base), work)
+        yml = proposal_yaml(yml.rstrip("\n") + "\n\n" + rebase_bibliography(bib, unit, base), work,
+                            (base / PROPOSAL_LAYOUT).is_file())
     else:
         yml = yml.rstrip("\n") + "\n\n" + bib
         yml = splice_chapters(yml, unit)
@@ -359,6 +402,36 @@ def bib_gate(unit: Path, work: dict) -> None:
         sys.exit(f"\nBuild blocked: bib quality is below the unit's required L{level}. "
                  f"Run `./fw check-bib {unit.name} --todo` for the list, or lower "
                  "required_bib_level in the unit's WORK.json. Override once with --no-bib-gate.")
+
+
+def citation_gate(unit: Path, root: Path, work: dict, proposal: bool = False) -> None:
+    """Refuse to render while a file of this build cites a key with no entry.
+
+    Quarto prints such a citation as (key?) and still exits 0, so a mistyped key
+    reaches the reader unless someone reads every page. Only files this build
+    prints are looked at (the proposal's own, or the unit's others; never the
+    presenter's knowledge points, which no PDF carries); the full report, with
+    incomplete and unused entries, stays ./fw check-citations.
+    """
+    if work.get("type") not in CITATION_TYPES or "--no-citation-gate" in sys.argv:
+        return
+    spec = importlib.util.spec_from_file_location("check_citations", HERE / "check-citations.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    known: set[str] = set()
+    for bib in (unit / checker.BIB_NAME, library(root) / checker.BIB_NAME):
+        if bib.is_file():
+            known |= set(checker.parse_bib_keys(bib))
+    missing: dict[str, list[str]] = {}
+    for key, files in checker.find_cited_keys(unit).items():
+        printed = [f for f in files if f not in KNOWLEDGE_FILES
+                   and (Path(f).parts[0] == PROPOSAL_DIR) == proposal]
+        if printed and key not in known:
+            missing[key] = printed
+    if missing:
+        sys.exit("\nBuild blocked: cited with no bibliography entry, so the PDF would print (key?):\n"
+                 + "".join(f"  @{key}  <- {', '.join(files)}\n" for key, files in sorted(missing.items()))
+                 + "Fix the key or add the entry. Override once with --no-citation-gate.")
 
 
 def progress_gate(unit: Path) -> None:
@@ -593,12 +666,14 @@ def main() -> None:
                      "includes it before the body; restore it from "
                      f"assets/templates/{work['type']}/proposal/{PROPOSAL_COVER}")
         bib_gate(unit, work)
+        citation_gate(unit, root, work, proposal=True)
         generate(unit, root, work, "pdf", base=pdir)
         render(unit, root, PROPOSAL_QMD, "pdf", base=pdir)
         return
 
     fmt = output_format(work, argv)
     bib_gate(unit, work)
+    citation_gate(unit, root, work)
     generate(unit, root, work, fmt, target)
     if target:
         fix_preamble_include(unit, target)

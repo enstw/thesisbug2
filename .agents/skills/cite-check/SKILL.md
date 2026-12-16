@@ -41,7 +41,11 @@ When a citation supports a specific point or datum, mark the position precisely:
 ./fw check-citations <unit>        # exits non-zero if broken or incomplete
 ```
 
-It checks all `<unit>/**/*.qmd` against both tiers — `<unit>/references.bib`
+`./fw build` stops on a broken key by itself, because Quarto would print it
+as `(key?)` and still succeed; the other three findings are reported only by
+this command.
+
+The command checks all `<unit>/**/*.qmd` against both tiers — `<unit>/references.bib`
 and `library/references.bib` — and reports four things (APA-zh units use the
 same single bib; entries carry `langid` and the build groups 中文／西文):
 

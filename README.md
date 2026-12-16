@@ -107,7 +107,7 @@ The rule that prevents invented references is that nothing is cited from memory.
 | **L3** locators backed | every `[@key, p. N]` resolves against the transcript's page markers |
 | **L4** claims supported | the newest `support` verdict for this unit says the passage backs the claim |
 
-A unit sets the level it requires in `WORK.json`, and `./fw build` refuses to build below it. The required level is raised as sources are audited, so a source nobody has read cannot come back in later. `./fw check-citations` is the mechanical gate (every cited key resolves, no key is defined twice, no entry is incomplete), and `./fw score-bib` shows whether the sources are the right kind to carry the claims resting on them. The model is in [`docs/bib-lifecycle.md`](docs/bib-lifecycle.md).
+A unit sets the level it requires in `WORK.json`, and `./fw build` refuses to build below it. The required level is raised as sources are audited, so a source nobody has read cannot come back in later. `./fw check-citations` is the mechanical gate (every cited key resolves, no key is defined twice, no entry is incomplete); `./fw build` runs the first of those checks itself, because Quarto renders a citation with no entry as `(key?)` without failing, and `./fw score-bib` shows whether the sources are the right kind to carry the claims resting on them. The model is in [`docs/bib-lifecycle.md`](docs/bib-lifecycle.md).
 
 A model can still misjudge a passage. What the framework guarantees is that every judgment is written down next to the text it was made from, where the author can check it.
 
@@ -264,7 +264,7 @@ cd ~/homework/1142-asia-pacific-security
 
 Types: `preparation`, `homework`, `paper`, `journal`, `thesis`, `presentation` (`--variant thesis|reading-guide`). `unit-init` runs one build so you know the unit renders before you start writing.
 
-A thesis proposal (論文計畫書) lives inside its thesis unit too: `./fw proposal-init <unit>` creates `<unit>/proposal/` with a section skeleton and a cover page, and `./fw build <unit> --proposal` renders it with the thesis's own citation style, fonts and heading scheme. How to write each section is in `assets/templates/thesis/proposal-protocol.md`.
+A thesis proposal (論文計畫書) lives inside its thesis unit too: `./fw proposal-init <unit>` creates `<unit>/proposal/` with a section skeleton and a cover page, and `./fw build <unit> --proposal` renders it with the thesis's own citation style, fonts and heading scheme. If the programme prescribes a different layout for the proposal, put those settings in `<unit>/proposal/layout.yml`. How to write each section is in `assets/templates/thesis/proposal-protocol.md`.
 
 A talk about a unit's manuscript lives inside the unit: `./fw talk-init <unit> --name <occasion> --model <file>` creates `<unit>/talks/<occasion>/` with the points and storyboard scaffolds.
 

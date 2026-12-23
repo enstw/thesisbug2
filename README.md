@@ -165,6 +165,7 @@ Twenty skills live in `.agents/skills/<name>/SKILL.md`. Each is a procedure with
 | Review | `fix-terms` | Taiwan academic terminology and cross-strait usage; scans and proposes. |
 | | `read-check` | Wording a new reader stumbles on: isolated readers see one paragraph each and only pick fragments; the report ranks them by how far each has spread (`./fw read-check`). |
 | | `flow-check` | Coherence across paragraphs and chapters: reverse outline, naming the connective, a cold read by a reader with no context, cross-chapter terms, seams at late insertions. |
+| | `logic-check` | Argument structure, checked by Lean 4 (`./fw logic-check`): what each conclusion rests on, steps the premises do not support, support and refutation conditions that overlap or leave cases open. An internal tool for the agent; methodology, not Lean, vouches for each step from evidence to claim. Optional. |
 | | `cite-check` | Citation form and key consistency through `./fw check-citations`; the last, mechanical pass. |
 | | `gpt-review` | An external referee from a different model family: review, hostile challenge, or consultation; findings returned verbatim. |
 | Slides | `deck-plan` | The Controller: `points.md` and the storyboard, reviewed as a page (`./fw storyboard-review`). |

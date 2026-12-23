@@ -59,6 +59,7 @@ Use your environment's file, shell, browser, and delegation capabilities. Extern
 | Terminology (Traditional Chinese, Taiwan usage) | `fix-terms` |
 | Hard-to-read wording and the manuscript's own coined terms | `read-check` (`./fw read-check`, `./fw word-freq`) |
 | Argument flow and coherence | `flow-check` |
+| Skipped steps and gaps in hypotheses' conditions, when they are set or changed | `logic-check` (`./fw logic-check`; Lean 4 as the agent's internal checker, never mentioned in the manuscript; optional) |
 | Citation consistency | `cite-check` |
 | External cross-model review, at milestones | `gpt-review` |
 | Slide decks | stable summaries/originals → declared task Model → unit backup knowledge → `deck-plan` (points, storyboard) → `deck-svg` (live HTML) or `deck-image` (one image per slide), optionally with the derived Views `deck-3d` (3D fly-through) and `deck-slidev` (Slidev project) generated from the same storyboard, on `house-style` and `deck-runtime`; the workflow is `.framework/assets/templates/presentation/presentation-protocol.md` |

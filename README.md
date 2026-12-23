@@ -4,7 +4,7 @@
 
 AI-agent framework for Traditional Chinese academic coursework — one repo per course, shared skills, audited sources, and slides planned from the paper.
 
-> **Status: in use.** It has been used in formal university coursework since March 2026: the private first-generation template until September 2026, and this repository, the second generation, since then. The architecture in [`docs/DESIGN.md`](docs/DESIGN.md) is settled, 18 shared agent skills are in `.agents/skills/`, and `scripts/` has the `fw` dispatcher, `unit-init`, `build`, and the checking gates, with the Quarto templates in `assets/templates/`. Optional capabilities such as image generation and external review depend on the tools available to the agent. The [roadmap](#history-and-roadmap) shows what exists.
+> **Status: in use.** It has been used in formal university coursework since March 2026: the private first-generation template until September 2026, and this repository, the second generation, since then. The architecture in [`docs/DESIGN.md`](docs/DESIGN.md) is settled, 20 shared agent skills are in `.agents/skills/`, and `scripts/` has the `fw` dispatcher, `unit-init`, `build`, and the checking gates, with the Quarto templates in `assets/templates/`. Optional capabilities such as image generation and external review depend on the tools available to the agent. The [roadmap](#history-and-roadmap) shows what exists.
 
 ## Quick start
 
@@ -150,7 +150,7 @@ All HTML Views share one shell (`deck-runtime`): keyboard navigation, a presente
 
 ## Skills
 
-Eighteen skills live in `.agents/skills/<name>/SKILL.md`. Each is a procedure with its reasons, readable by any agent.
+Twenty skills live in `.agents/skills/<name>/SKILL.md`. Each is a procedure with its reasons, readable by any agent.
 
 | Stage | Skill | What it does |
 | :--- | :--- | :--- |
@@ -173,6 +173,7 @@ Eighteen skills live in `.agents/skills/<name>/SKILL.md`. Each is a procedure wi
 | | `deck-3d` | The 3D fly-through, derived from the storyboard. |
 | | `deck-slidev` | The Slidev project, derived from the storyboard. |
 | | `deck-runtime` | The shell every HTML deck runs in: navigation, presenter window, print. |
+| Reviewing by ear | `narrate` | A unit's report, expected questions, terms and cited sources as a series of narrated videos with burned-in subtitles and a playlist: AI speech, bullets timed to the voice (`./fw narrate`). |
 
 `./fw help` lists the commands behind them. The agent's reading order and the rules shared by all skills are in [`docs/AGENT-GUIDE.md`](docs/AGENT-GUIDE.md).
 
@@ -199,7 +200,7 @@ Only git, Python 3 and the GitHub CLI are needed to create a course. The install
 
 macOS and Linux only. Course repos rely on symlinks committed to git, which Windows handles only in developer mode, so Windows is not supported.
 
-Optional, each needed by one View or skill only: Node with a package manager for `deck-slidev`; Codex or agy (Gemini's nano banana) for generated images in `deck-image` and for the pictures under `deck-svg` slides; a Chromium for Slidev export and for checking decks in a browser.
+Optional, each needed by one View or skill only: Node with a package manager for `deck-slidev` and for `narrate --render`; ffmpeg for `narrate`; Codex or agy (Gemini's nano banana) for generated images in `deck-image` and for the pictures under `deck-svg` slides; a Chromium for Slidev export and for checking decks in a browser.
 
 ### Create a course
 
@@ -310,6 +311,7 @@ The first generation began as a template for one assignment, grew automated pape
 - [x] Used in real courses — formal coursework since March 2026, counting the private first generation
 - [x] Presentation workflow: Layout Catalog and `deck-compile`, lively mode, speaker notes as knowledge points, storyboard review page
 - [x] Derived Views: `deck-3d` and `deck-slidev`
+- [x] Narrated review series: `narrate`
 
 ## Contributing
 
@@ -317,4 +319,4 @@ Issues and pull requests are welcome. The architecture and its reasons are in [`
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE), with these exceptions that keep their own licenses: the bundled ENS Font is under the SIL Open Font License 1.1 ([`OFL.txt`](.agents/skills/house-style/assets/fonts/OFL.txt) beside the font files); the citation style files (`assets/*.csl`) remain CC-BY-SA as stated in each file's header; the bundled Lucide icons are ISC, with those taken from Feather under MIT ([`LICENSE-lucide`](.agents/skills/deck-svg/icons/LICENSE-lucide)); and the libraries the HTML decks carry keep theirs — KaTeX is MIT, and GSAP is under its own no-charge [standard license](https://gsap.com/standard-license), which is not MIT.
+MIT — see [`LICENSE`](LICENSE), with these exceptions that keep their own licenses: the bundled ENS Font is under the SIL Open Font License 1.1 ([`OFL.txt`](.agents/skills/house-style/assets/fonts/OFL.txt) beside the font files); the citation style files (`assets/*.csl`) remain CC-BY-SA as stated in each file's header; the bundled Lucide icons are ISC, with those taken from Feather under MIT ([`LICENSE-lucide`](.agents/skills/deck-svg/icons/LICENSE-lucide)); and the libraries the HTML decks carry keep theirs — KaTeX is MIT, and GSAP is under its own no-charge [standard license](https://gsap.com/standard-license), which is not MIT. Remotion, which `./fw narrate --render` drives, is not bundled: the author installs it, under [its own licence](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md), which is free for individuals, non-profits and companies of up to three people and paid above that.

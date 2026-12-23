@@ -49,6 +49,8 @@ Use your environment's file, shell, browser, and delegation capabilities. Extern
 
 **`read-check`'s reader is the second provider exception:** Claude Haiku at low effort, run headless as the skill shows, from any host. Add at most one reader from another model family, and only when that provider's quota can spare it. Without the `claude` CLI, use your own isolated reader or report the check as pending.
 
+**`narrate`'s voice is a named service:** `./fw narrate` sends the narration text to Microsoft's speech service through edge-tts, and `--render` drives Remotion, which the author installs under its own licence. Run `--check` first, which sends nothing, and settle whose names are in the episodes before the first synthesis, because the text leaves the machine. The author uploads the videos; an agent does not.
+
 | Stage | Skill |
 | :--- | :--- |
 | Choosing a topic | `topic-scout` |
@@ -62,6 +64,7 @@ Use your environment's file, shell, browser, and delegation capabilities. Extern
 | Slide decks | stable summaries/originals → declared task Model → unit backup knowledge → `deck-plan` (points, storyboard) → `deck-svg` (live HTML) or `deck-image` (one image per slide), optionally with the derived Views `deck-3d` (3D fly-through) and `deck-slidev` (Slidev project) generated from the same storyboard, on `house-style` and `deck-runtime`; the workflow is `.framework/assets/templates/presentation/presentation-protocol.md` |
 | Figures, 字數, transcripts | `diagram`, `count-zh`, `yt2sub` |
 | Reading or projecting a source as a page | `reader` (`./fw reader <key>`) |
+| A review series to listen to: narrated videos, subtitles, a playlist | `narrate` (`./fw narrate <unit>/videos/<name>`) |
 
 Lint order for a manuscript: **fix-terms → read-check → flow-check → cite-check**, with gpt-review after that at milestones. Accepted findings land through safe-edit.
 

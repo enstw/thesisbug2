@@ -347,6 +347,25 @@ def prose_files(unit: Path) -> list[Path]:
     return out
 
 
+def narration_paths(series: str) -> dict[str, Path]:
+    """Where a narrated series (./fw narrate) reads and writes.
+
+    A series is a directory of episode files inside a unit, normally
+    ``<unit>/videos/<name>/``. Its products are build output, so they go under
+    the course's ``_output/``, named after the unit like every other product.
+    """
+    root = course_root()
+    found = next((c.resolve() for c in (Path(series), root / series) if c.is_dir()), None)
+    if not found:
+        sys.exit(f"not a directory: {series}")
+    unit = _containing_unit(found, root)
+    if not unit or found == unit:
+        sys.exit(f"{series} is not a series directory inside a unit — "
+                 "episode files live in <unit>/videos/<name>/")
+    out = root / "_output" / f"{unit.name}-{found.name}"
+    return {"unit": unit, "series": found, "out": out, "work": out / "work"}
+
+
 def rel(path: Path, root: Path | None = None) -> str:
     """Path relative to the course root, for messages an agent can act on."""
     try:

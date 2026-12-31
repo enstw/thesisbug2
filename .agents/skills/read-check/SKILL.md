@@ -216,7 +216,7 @@ Corpus.
    that is not a JSON array of strings is listed to be asked again.
    **A quotation is treated by whose words its Chinese is**, which
    `prompts` settles by looking the quotation up in the transcript of the
-   work it cites (`<unit>/refs/<key>.md` or the library's, and the `.tc.md`
+   work it cites (`<unit>/refs/<key>/text.md` or the library's, and the `.tc.md`
    reading copy of a Simplified source):
 
    - **Found there word for word, it is the source's wording**: a Chinese

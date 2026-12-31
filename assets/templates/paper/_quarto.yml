@@ -24,7 +24,7 @@ format:
     urlcolor: blue
     citecolor: black
 
-bibliography: references.bib
+bibliography: _bib-all.bib  # written by ./fw build
 
 # Citation style.
 #   Default — APA 7th: automatic, single alphabetical reference list.

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """reader — render a source transcript as a page made for reading.
 
-    ./fw reader <key>                     find refs/<key>.md in the units or library/
+    ./fw reader <key>                     find the key's transcript in the units or library/
     ./fw reader <path/to/key.md>          any transcript in the same format
     ./fw reader <key> --out <file.html>   write somewhere other than _output/<key>.html
 
 The transcript stays the source of truth: the page is regenerated from it, never
-edited, so a correction made to refs/<key>.md reaches the page on the next run.
+edited, so a correction made to the transcript reaches the page on the next run.
 What the transcript format carries and the page shows:
 
   **[Page N start]** markers   a page chip at the break, shifted by the
@@ -413,12 +413,8 @@ class Renderer:
 
 # ---------------------------------------------------------------- bib + paths
 
-def bib_fields(bib: Path, key: str) -> dict[str, str]:
+def bib_fields(text: str, key: str) -> dict[str, str]:
     """The fields of one entry, brace-aware; {} when the key is absent."""
-    try:
-        text = bib.read_text(encoding="utf-8")
-    except OSError:
-        return {}
     m = re.search(r"@\w+\s*\{\s*" + re.escape(key) + r"\s*,", text)
     if not m:
         return {}
@@ -483,29 +479,37 @@ def find_transcript(arg: str) -> Path:
     p = Path(arg)
     if p.suffix == ".md" and p.is_file():
         return p.resolve()
-    from _paths import course_root, list_units
+    from _paths import course_root, library, list_units
+    from _sources import Source
     root = course_root()
-    found = [u / "refs" / f"{arg}.md" for u in list_units(root)] + [root / "library" / "refs" / f"{arg}.md"]
-    found = [f for f in found if f.is_file()]
+    found = [f for t in [*list_units(root), library(root)] if (f := Source(t, arg).text).is_file()]
     if not found:
-        sys.exit(f"no transcript for '{arg}': looked for refs/{arg}.md in every unit and library/")
+        sys.exit(f"no transcript for '{arg}': looked in every unit's refs/ and library/refs/")
     if len(found) > 1:
         sys.exit("more than one transcript for this key (run ./fw refs where "
                  f"{arg}): " + ", ".join(str(f) for f in found))
     return found[0]
 
 
+def page_name(md: Path) -> str:
+    """The transcript's name: its key, with .tc kept for a reading copy."""
+    if md.name in ("text.md", "text.tc.md"):
+        return md.parent.name + md.name[len("text"):-len(".md")]
+    return md.stem
+
+
 def bib_for(md: Path) -> dict[str, str]:
-    key = md.stem.removesuffix(".tc")
-    refs_dir = md.parent
-    candidates = [refs_dir.parent / "references.bib"]
+    from _paths import course_root, library
+    from _sources import bib_text
+    key = page_name(md).removesuffix(".tc")
+    refs = next((d for d in md.parents if d.name == "refs"), md.parent)
+    tiers = [refs.parent]
     try:
-        from _paths import course_root
-        candidates.append(course_root() / "library" / "references.bib")
+        tiers.append(library(course_root()))
     except SystemExit:
         pass
-    for bib in candidates:
-        f = bib_fields(bib, key)
+    for tier in tiers:
+        f = bib_fields(bib_text(tier), key)
         if f:
             return f
     return {}
@@ -538,7 +542,7 @@ def render_page(md: Path, out: Path, template: str) -> dict[str, int]:
     fields = bib_for(md)
     h1 = next((b[2] for b in doc.blocks if b[0] == "h" and b[1] == 1), None)
     r = Renderer(doc)
-    title_html = r.inline(h1, live=False) if h1 else html.escape(fields.get("title") or md.stem)
+    title_html = r.inline(h1, live=False) if h1 else html.escape(fields.get("title") or page_name(md))
     title_text = re.sub(r"<[^>]+>", "", title_html)
     body, toc = r.body(skip_first_h1=h1 is not None)
     notes = r.notes()
@@ -554,7 +558,7 @@ def render_page(md: Path, out: Path, template: str) -> dict[str, int]:
         "LANG": "zh-Hant" if cjk > len(body) * 0.05 else "en",
         "TITLE": html.escape(title_text),
         "TITLE_HTML": title_html,
-        "KEY": html.escape(md.stem),
+        "KEY": html.escape(page_name(md)),
         "CITE": html.escape(cite_line(fields)),
         "PROVENANCE": f'<details class="provenance"><summary>關於這份文本</summary>{prov}</details>' if prov else "",
         "FONTS": fonts,
@@ -584,7 +588,7 @@ def main() -> int:
     else:
         try:
             from _paths import course_root
-            out = course_root() / "_output" / f"{md.stem}.html"
+            out = course_root() / "_output" / f"{page_name(md)}.html"
         except SystemExit:
             out = md.with_suffix(".html")
     s = render_page(md, out, TEMPLATE.read_text(encoding="utf-8"))

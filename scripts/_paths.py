@@ -344,6 +344,8 @@ def prose_files(unit: Path) -> list[Path]:
             continue
         if md.resolve() not in out:
             out.append(md.resolve())
+    # A source's summary is written by the author although it sits in refs/.
+    out += sorted((unit / "refs").resolve().glob("*/SOURCE.md"))
     return out
 
 

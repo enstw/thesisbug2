@@ -1,7 +1,7 @@
-# Stable summary template — `<unit>/notes/<key>.md`
+# Stable summary template — `<unit>/refs/<key>/SOURCE.md`
 
 The skeleton a stable per-source summary (SKILL.md §5) follows. Copy the block
-below into `notes/<key>.md` and fill it in Traditional Chinese. Every factual
+below below the front matter of `SOURCE.md` and fill it in Traditional Chinese. Every factual
 line carries a page or paragraph locator. Keep the section order: the first two
 sections let a reader judge the work in a minute, and the later ones carry the
 detail a citation is checked against.
@@ -18,7 +18,7 @@ Two rules hold throughout:
 # 作者（年）〈題名〉完整摘要
 
 - 引用鍵：`<key>`；版本與頁碼範圍：〔期刊卷期／書的版次，頁 x–y〕
-- 原文：`refs/<key>.md`（或 `.pdf`）；身分稽核：genuine（見 `refs/audit/<key>.jsonl`）
+- 原文：`text.md`（或 `<key>.pdf`）；身分稽核：genuine（見 `audit.jsonl`）
 
 ## 論文骨架：問題、假說與論證
 

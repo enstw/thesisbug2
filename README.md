@@ -29,7 +29,7 @@ It works with an agent that can read files and run shell commands in a git repos
 | Problem when writing with AI | What the framework does about it |
 | :--- | :--- |
 | **Layout eats the time.** Cover page, table of contents, citation style, Chinese and Western references in separate groups, CJK fonts. | The manuscript is Markdown (`.qmd`). `./fw build` turns it into the PDF through Quarto and XeLaTeX with a template per work type (homework, paper, journal article, thesis) and a bundled font. Nobody formats a reference by hand. |
-| **The model invents references.** A fluent citation to a paper that does not exist, or a real paper that does not say what the sentence claims. | A citation must resolve to an entry in `references.bib` with a local full text. The agent records two judgments per source in an append-only log: is this file the cited work itself, and does it back the claim. Page locators are checked against page markers in the transcript. [Details below](#sources-and-citations). |
+| **The model invents references.** A fluent citation to a paper that does not exist, or a real paper that does not say what the sentence claims. | A citation must resolve to a bibliography entry with a local full text. The agent records two judgments per source in an append-only log: is this file the cited work itself, and does it back the claim. Page locators are checked against page markers in the transcript. [Details below](#sources-and-citations). |
 | **Slides drift from the paper.** A deck written separately says things the paper does not. | A talk is planned from the manuscript: points, then a storyboard the author signs off, then slides. Every slide traces back to a cited sentence. [Details below](#slides-one-storyboard-several-views). |
 | **Mainland usage and Simplified characters creep in.** | `fix-terms` proposes Taiwan academic terms; `./fw check-zh-variants` finds Simplified and variant code points in the source files. |
 | **An agent's large edit breaks something quietly.** | `safe-edit`: every batch is a list of exact-match replacements that either all apply or none do, followed by the variant, length and citation gates. |
@@ -62,12 +62,12 @@ flowchart LR
 ├── COURSE.md          # instructor, citation style, requirements, schedule
 ├── STATUS.md          # one line per unit
 ├── .framework/        # this repository, as a submodule
-├── library/           # references.bib + refs/ shared by two or more units
+├── library/           # refs/ shared by two or more units
 ├── notes/             # lecture notes, transcripts
 └── units/
     ├── 01-homework-<topic>/
     ├── 02-presentation-<topic>/
-    └── 03-paper-<topic>/      # WORK.json, PROGRESS.md, paper.qmd, references.bib, refs/, talks/
+    └── 03-paper-<topic>/      # WORK.json, PROGRESS.md, paper.qmd, refs/, talks/
 ```
 
 A new source lands in the unit that fetched it. When a second unit wants to cite it, `./fw refs promote <key>` moves it, with its audit history, into `library/`. The full rules are in [`docs/DESIGN.md`](docs/DESIGN.md) § Sources.
@@ -92,11 +92,13 @@ The author decides; the agent drafts, fetches and checks. Topic, research questi
 
 ### Sources and citations
 
-The rule that prevents invented references is that nothing is cited from memory. For each citation key the framework keeps:
+The rule that prevents invented references is that nothing is cited from memory. Each source is a folder, `refs/<key>/`, that holds everything known about it:
 
-- the entry in `references.bib`;
-- the full text under `refs/`: a Markdown transcript with page markers, tracked in git, and the original PDF, kept out of git in a release snapshot pinned by checksum (`./fw refs-snapshot`);
-- an append-only audit log, `refs/audit/<key>.jsonl`, with the agent's or author's verdicts.
+- `source.bib`, its bibliography entry, and `SOURCE.md`, a one-line description, its limits and a full summary;
+- the full text: a Markdown transcript with page markers, tracked in git, and the original PDF, kept out of git in a release snapshot pinned by checksum (`./fw refs-snapshot`);
+- `audit.jsonl`, an append-only log of the agent's or author's verdicts.
+
+No list of sources is stored: `./fw refs list` and the build put it together from the folders, so there is no second copy to fall behind.
 
 `./fw check-bib <unit>` reads those and reports which level the cited set has reached:
 

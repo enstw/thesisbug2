@@ -15,6 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("build", REPO / "scripts/build.py")
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
+import _sources  # noqa: E402 — on the path once build is loaded
 
 BIB = ("@misc{zh_one, author = {{甲}}, title = {中文一}, year = {2020}, langid = {chinese}}\n"
        "@misc{en_one, author = {Doe, Jane}, title = {English One}, year = {1999}, langid = {english}}\n")
@@ -36,7 +37,9 @@ class ProposalTests(unittest.TestCase):
         work = {"type": "thesis", "title": "題目 A&B", "subtitle": "副題", "author": "王小明",
                 "date": "2026-01-01", **work}
         (unit / "WORK.json").write_text(json.dumps(work, ensure_ascii=False), encoding="utf-8")
-        (unit / "references.bib").write_text(BIB, encoding="utf-8")
+        for key, entry in _sources.split_entries(BIB):
+            (unit / "refs" / key).mkdir(parents=True)
+            (unit / "refs" / key / "source.bib").write_text(entry, encoding="utf-8")
         return unit, work
 
     def run_fw(self, script, *args):
@@ -127,7 +130,7 @@ class ProposalTests(unittest.TestCase):
 
     def test_generated_paths_resolve_from_the_proposal_directory(self):
         unit, yml = self.generated()
-        self.assertIn("bibliography:\n  - ../references.bib\n", yml)
+        self.assertIn("bibliography:\n  - ../_bib-all.bib\n", yml)
         fw = os.path.relpath(REPO, unit / "proposal")
         self.assertIn(f"csl: {fw}/assets/apa.csl", yml)
         self.assertNotIn("{{FW}}", yml)
@@ -195,7 +198,7 @@ class ProposalTests(unittest.TestCase):
         build.generate(unit, self.root, work, "pdf")
         yml = (unit / build.GEN_YML).read_text(encoding="utf-8")
         self.assertIn("project:\n  type: book\n", yml)
-        self.assertIn("bibliography:\n  - references.bib\n", yml)
+        self.assertIn("bibliography:\n  - _bib-all.bib\n", yml)
         self.assertNotIn("cover.tex", yml)
 
 

@@ -1,7 +1,7 @@
 ---
 name: reader
 description: >
-  Renders a source transcript (refs/<key>.md) as an offline HTML page made for
+  Renders a source transcript (refs/<key>/text.md) as an offline HTML page made for
   reading with ./fw reader: page chips at every printed-page break, paragraphs cut by a
   break rejoined, footnotes previewed in place, a table of contents, adjustable
   type size, Ming/Hei faces and dark mode. Use when the author wants to read,
@@ -11,11 +11,11 @@ description: >
 
 # reader — a source transcript as a reading page
 
-`./fw reader` turns a transcript in the `source-kit` format into one HTML page whose only job is to be easy to read: on a laptop while preparing, on a phone, or projected in class while the author walks through the text. **Run it rather than hand-writing a page**: a hand-built page is a second copy of the transcript that keeps the old text after the next correction to `refs/<key>.md`, and it is where page numbers quietly go wrong.
+`./fw reader` turns a transcript in the `source-kit` format into one HTML page whose only job is to be easy to read: on a laptop while preparing, on a phone, or projected in class while the author walks through the text. **Run it rather than hand-writing a page**: a hand-built page is a second copy of the transcript that keeps the old text after the next correction to `refs/<key>/text.md`, and it is where page numbers quietly go wrong.
 
 ```bash
-./fw reader <key>                      # finds the key's refs/<key>.md in a unit or library/
-./fw reader <unit>/refs/<key>.md       # or name the transcript
+./fw reader <key>                      # finds the key's refs/<key>/text.md in a unit or library/
+./fw reader <unit>/refs/<key>/text.md       # or name the transcript
 ./fw reader <key> --out <file.html>    # default: _output/<key>.html
 ```
 
@@ -29,11 +29,11 @@ The command prints the output path and a count of pages, rejoined paragraphs, no
 - **Line length and spacing for CJK reading.** The text column is about 40 characters wide, with line-height 1.95 and left-aligned text. Justified text spreads the letters of any line that runs into a long English name or URL, which is common in these sources.
 - **Reader controls.** `A−`/`A＋` (or `-`/`+`) change the type size from 14 to 34 px, `明`/`黑` (`f`) switches between Ming and Hei faces, and `◐` (`d`) toggles dark mode. The browser remembers the choices. A projector at the back of a room and a phone in hand need different settings, and only the reader knows which applies.
 - **Structure you can navigate.** A table of contents from the headings sits on the left on wide screens and highlights the current section. A thin bar shows progress through the document. A print stylesheet drops the controls.
-- **Provenance stays visible.** The transcript's leading `<!-- … -->` notes (how it was made, which misprints were kept on purpose) open under 「關於這份文本」, and the citation line comes from the `references.bib` entry. A reader who meets an odd character should be able to tell whether the original printed it that way or the transcription got it wrong.
+- **Provenance stays visible.** The transcript's leading `<!-- … -->` notes (how it was made, which misprints were kept on purpose) open under 「關於這份文本」, and the citation line comes from the source's `source.bib`. A reader who meets an odd character should be able to tell whether the original printed it that way or the transcription got it wrong.
 
 ## Rules
 
-1. **The transcript is the only source.** Correct text in `refs/<key>.md` (through `safe-edit` for multi-spot edits), then rerun the command. Never edit the HTML; its `generator` meta tag says so.
+1. **The transcript is the only source.** Correct text in `refs/<key>/text.md` (through `safe-edit` for multi-spot edits), then rerun the command. Never edit the HTML; its `generator` meta tag says so.
 1. **Output goes to `_output/`, which is gitignored.** The page holds the full text of a copyrighted work, and the house font is 13 MB. The command copies the font once into `_output/fonts/`; a page written into a presentation unit with `--out` uses that unit's `asset/ENSFont*.woff2` instead. If the font is missing, the page falls back to system fonts and still reads well. Commit a page only when the author asks, and only to the private course repo.
 1. **Do not publish the page or send it outside the course without the author's say.** Course reading material is usually for enrolled students' private study only (check `COURSE.md`). A transcript's full text in a public URL is redistribution, whatever the page looks like.
 1. **Raw HTML in a transcript is escaped**, apart from the `<sup>` footnote marks. A transcript is OCR of someone else's document and must not run code in the reader's browser.

@@ -23,7 +23,7 @@ topic-scout 的五階段在本 work type 寫入下列位置：
 | :--- | :--- |
 | Phase 1 建立候選題目 | `<unit>/preparation.qmd` 「候選題目」「選題概況」 |
 | Phase 2 設計搜尋策略 | `<unit>/preparation.qmd` 「搜尋策略」 |
-| Phase 3 蒐集與下載文獻 | `<unit>/references.bib`、`<unit>/refs/`（取得流程見 **`source-kit`** skill）、`<unit>/preparation.qmd` 「文獻清單」 |
+| Phase 3 蒐集與下載文獻 | `<unit>/refs/<key>/`（取得流程見 **`source-kit`** skill）、`<unit>/preparation.qmd` 「文獻清單」 |
 | Phase 4 摘要與評估文獻 | `<unit>/preparation.qmd` 「文獻摘要」 |
 | Phase 5 決定題目與下一步 | `<unit>/preparation.qmd` 「選題決策」、`<unit>/PROGRESS.md` |
 

@@ -1,6 +1,6 @@
 # Bib source lifecycle & the per-key audit log
 
-How a bibliography source moves from "listed in `references.bib`" to "safe to
+How a bibliography source moves from "has a bibliography entry" to "safe to
 cite," and how that state is recorded so **multiple agents can audit over time
 without clobbering each other**. This is the spec `./fw check-bib`
 enforces; the human-readable rollup is that script's `--lifecycle` output, not a
@@ -10,18 +10,18 @@ committed report.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> wanted: entry added to references.bib
+    [*] --> wanted: refs/&lt;key&gt;/source.bib added
     wanted --> queued: mark to fetch
     queued --> blocked: fetch fails<br>(paywall / CAPTCHA / 404)
     blocked --> queued: retry<br>(new tier / library proxy)
-    queued --> downloaded: original saved to<br>refs/archive/
-    downloaded --> transcribed: pdf-to-markdown / verbatim<br>to refs/&lt;key&gt;.md
+    queued --> downloaded: original saved in<br>refs/&lt;key&gt;/
+    downloaded --> transcribed: pdf-to-markdown / verbatim<br>to refs/&lt;key&gt;/text.md
     transcribed --> audited: IDENTITY ok<br>(genuine work, not a review or stub)
     transcribed --> flagged: IDENTITY fails<br>(review-of / stub / wrong file)
     flagged --> queued: re-acquire the correct source
     audited --> reviewed: SUPPORT verdict, per unit<br>(backed / weak / contradicts)
     reviewed --> [*]: citable
-    wanted --> superseded: dropped from bib
+    wanted --> superseded: `withdrawn` in SOURCE.md
     reviewed --> superseded: replaced
 ```
 
@@ -34,7 +34,7 @@ original modelling mistake; keep them separate:
 
 1. **Acquisition** — sequential, with a `blocked` retry branch:
    `wanted → queued → downloaded → transcribed`. All derivable from the
-   filesystem (`references.bib`, `refs/archive/<key>.*`, `refs/<key>.md`).
+   filesystem (`refs/<key>/`: `source.bib`, the original, `text.md`).
 1. **Verification** — two *distinct* judgments, not one:
    - **identity**: is this transcript the cited work itself? (`genuine`) — or the
      wrong document (`review-of`, `wrong-file`), or too thin (`stub`, `missing`)?
@@ -46,7 +46,7 @@ original modelling mistake; keep them separate:
 ### The trust trap
 
 `transcribed` is **not** a finish line. A book *review of* the work, dropped in
-as `refs/<key>.md`, is real prose with real page markers — it passes every
+as `refs/<key>/text.md`, is real prose with real page markers — it passes every
 mechanical check, and its own p.3 will even "back" a `[@key, 3]` locator. **No
 byte-level check distinguishes the text of X from a faithful review of X.** Only
 the recorded **identity** judgment catches it. Therefore: never treat
@@ -55,7 +55,7 @@ verdict.
 
 ## The audit log — one append-only file per source
 
-**`refs/audit/<key>.jsonl` is append-only. One JSON object per line, one line per
+**`refs/<key>/audit.jsonl` is append-only. One JSON object per line, one line per
 judgment. Never edit or delete a line — a correction is a *new* line with a later
 `ts`.**
 
@@ -63,7 +63,7 @@ Per-key (not one central log) because the common concurrency case is *different
 agents auditing different keys*: separate files → zero merge conflict. Same event
 model as a central log, partitioned by the natural aggregate id (the cite key),
 which also means everything about a source is reachable by its key
-(`refs/<key>.md`, `refs/archive/<key>.*`, `refs/audit/<key>.jsonl`).
+(`refs/<key>/`).
 
 ### Line schema
 
@@ -75,7 +75,7 @@ which also means everything about a source is reachable by its key
 | :-- | :-- |
 | `ts` | ISO-8601 with offset, taken from the system clock at write time (`date +%Y-%m-%dT%H:%M:%S%z`). Orders events; ties broken by `actor`. A hand-written timestamp in the future is the one error a later correction line cannot supersede. |
 | `actor` | who judged (model id / person) — makes multi-agent runs attributable. |
-| `key` | cite key (matches the filename). |
+| `key` | cite key (matches the folder name). |
 | `check` | `acquisition` \| `identity` \| `support`. |
 | `unit` | **required on `support` lines**, absent on the others: the unit directory name (e.g. `03-paper-final`) whose claim was judged. `./fw check-bib <unit>` counts only that unit's support lines, because a verdict about the midterm's claim says nothing about the final paper's different claim. `identity` has no unit — it is a fact about the source, inherited by every unit. |
 | `verdict` | identity: `genuine`\|`review-of`\|`stub`\|`wrong-file`\|`missing` · support: `backed`\|`weak`\|`contradicts` · acquisition: `downloaded`\|`transcribed`\|`blocked`\|`superseded`. |
@@ -116,7 +116,7 @@ and from what.
    document; always fatal, even for a bare whole-work cite).
 1. **UNBACKED PAGE LOCATOR** — a `[@key, N]` whose source is not `audited=genuine`,
    or whose page markers don't cover `N`.
-1. **MISSING FULL TEXT** — cited key with no `refs/<key>.md`.
+1. **MISSING FULL TEXT** — cited key with no `refs/<key>/text.md`.
 
 **Advisories (exit 0):**
 - **CITED STUB (bare)** — `stub`/`missing` source cited whole-work with no page
@@ -145,13 +145,13 @@ each subsumes the prior:
 
 | level | name | met when (every cited key) |
 | :-- | :-- | :-- |
-| **L0** | resolvable | resolves in `references.bib`, format clean — *check-citations.py's gate* |
-| **L1** | has-local-text | has a `refs/<key>.md` |
+| **L0** | resolvable | resolves to a `source.bib`, format clean — *check-citations.py's gate* |
+| **L1** | has-local-text | has a `refs/<key>/text.md` |
 | **L2** | genuine-identity | newest `identity` verdict is `genuine` (no stub / wrong-doc / unaudited) |
 | **L3** | locators-backed | every `[@key, p]` resolves against page markers (offset-mapped) |
 | **L4** | claims-supported | newest `support` verdict is `backed` |
 
-### `refs/<key>.md` frontmatter — `marker_offset`
+### `refs/<key>/text.md` frontmatter — `marker_offset`
 
 A transcript may carry an optional flat-YAML frontmatter block. The field that
 L3 reads is **`marker_offset`**: `printed_page = physical_marker + marker_offset`.

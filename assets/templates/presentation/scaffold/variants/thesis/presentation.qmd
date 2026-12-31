@@ -4,7 +4,7 @@
 
 [待完成]
 
-<!-- 引用寫法範例：[@author_keyword_year, p. 15]（key 需先存在於 references.bib 或 library/references.bib） -->
+<!-- 引用寫法範例：[@author_keyword_year, p. 15]（key 需先有 refs/<key>/source.bib，在本 unit 或 library/） -->
 
 ## 研究問題
 

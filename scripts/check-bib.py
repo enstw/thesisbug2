@@ -10,16 +10,16 @@ resolve?
 Lifecycle states, in pipeline order, from the state machine in
 ``docs/bib-lifecycle.md``:
 
-  found       entry present in references.bib (author/title/year)
-  downloaded  original retained under refs/archive/<key>.* (or provenance "saved")
-  transcribed a local refs/<key>.md exists that looks like full text (filesystem)
-  audited     newest `identity` verdict in refs/audit/<key>.jsonl is `genuine`
-  reviewed    newest `support`  verdict in refs/audit/<key>.jsonl is `backed`
+  found       bibliography entry present (author/title/year)
+  downloaded  original retained in the source's folder (or provenance "saved")
+  transcribed a local transcript exists that looks like full text (filesystem)
+  audited     newest `identity` verdict in the source's audit log is `genuine`
+  reviewed    newest `support`  verdict in the source's audit log is `backed`
   cited       referenced by a [@key] in a .qmd  (else: unused)
 
 Authority: `transcribed`/`downloaded`/`cited` are filesystem/grep FACTS.
 `audited`/`reviewed` are recorded human/agent JUDGMENTS, read from the per-key
-append-only audit log `refs/audit/<key>.jsonl` (one JSON object per line; current
+append-only audit log `refs/<key>/audit.jsonl` (one JSON object per line; current
 state = newest line per `check`). There is no consolidated audit report — this
 script's `--lifecycle` output IS the rollup, generated on demand.
 
@@ -27,7 +27,7 @@ Enforcement (non-zero exit), keyed off the audit-log identity verdict:
   · identity `review-of` / `wrong-file` on a cited key  → error (wrong document)
   · a `[@key, N]` page locator whose source is not `genuine`, or whose markers
     don't cover N → error (unbacked)
-  · a cited key with no local refs/<key>.md               → error (missing)
+  · a cited key with no local transcript                   → error (missing)
 Advisories (exit 0): bare-cite `stub`/`missing`, cited-but-unaudited,
 cited-but-not-`reviewed=backed`, relative/offset-marker locators, log-vs-
 filesystem drift.
@@ -37,7 +37,7 @@ Usage:
   ./fw check-bib [<unit>] --lifecycle    # + full per-key lifecycle table
   ./fw check-bib --library               # state of the shared library (no level)
   ./fw check-bib [<unit>] --audit        # append-only guard: no committed
-                                         #   refs/audit/<key>.jsonl line was
+                                         #   audit line was
                                          #   edited or removed (diff vs HEAD)
 """
 
@@ -52,6 +52,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _paths import course_root, library, list_units, rel, resolve_unit, usage_on_help  # noqa: E402
+from _sources import LOG, NOT_KEYS, Entry, Source, entries as tier_entries, field_names  # noqa: E402
 
 # ── Patterns ─────────────────────────────────────────────────────────────────
 
@@ -66,9 +67,8 @@ STUB_MARKERS = (
     "not transcribed here", "not freely available", "inaccessible",
 )
 DOWNLOADED_MARKERS = ("pdf saved", "full text markdown", "全文", "已取得", "epub 全文", "saved-pdf")
-ARCHIVE_EXTS = (".pdf", ".epub", ".html", ".htm", ".txt", ".docx")
 
-# Identity verdicts (refs/audit/<key>.jsonl, check=identity).
+# Identity verdicts (audit log, check=identity).
 IDENTITY_WRONG_DOC = ("review-of", "wrong-file")   # never acceptable as the source
 IDENTITY_THIN = ("stub", "missing")                # right work, insufficient text
 
@@ -79,7 +79,7 @@ FACETS = LADDER + ["cited"]
 # a level is met iff it has zero blockers. L0 (keys resolve in the .bib) is
 # check-citations.py's gate; this script owns L1–L4. See docs/bib-lifecycle.md.
 LEVELS = {
-    1: "has-local-text",     # every cited key has a refs/<key>.md
+    1: "has-local-text",     # every cited key has a local transcript
     2: "genuine-identity",   # every cited key's newest identity verdict = genuine
     3: "locators-backed",    # every [@key, p] resolves against page markers
     4: "claims-supported",   # every cited key's newest support verdict = backed
@@ -92,25 +92,7 @@ def parse_level(s: str):
     return int(m.group(1)) if m else None
 
 
-# ── Bib + citation parsing ───────────────────────────────────────────────────
-
-def parse_bib_keys(bib_path: Path) -> dict[str, dict]:
-    entries: dict[str, dict] = {}
-    key, fields = None, set()
-    for line in bib_path.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"@(\w+)\{(.+?),", line)
-        if m:
-            if key:
-                entries[key] = {"fields": fields}
-            key, fields = m.group(2).strip(), set()
-            continue
-        m = re.match(r"\s*(\w+)\s*=", line)
-        if m and key:
-            fields.add(m.group(1).lower())
-    if key:
-        entries[key] = {"fields": fields}
-    return entries
-
+# ── Citation parsing ──────────────────────────────────────────────────────────
 
 def find_locator_cites(qmd_dir: Path) -> dict[str, list[tuple[str, list[int], str]]]:
     """Return {key: [(rawspan, [pages], file), ...]}. Locators bind per-key
@@ -161,8 +143,8 @@ def provenance_line(md_path: Path) -> str:
     return ""
 
 
-def read_audit_log(refs_dir: Path, key: str, unit_name: str | None = None) -> dict[str, dict]:
-    """Newest event per `check` from the append-only refs/audit/<key>.jsonl.
+def read_audit_log(p: Path, unit_name: str | None = None) -> dict[str, dict]:
+    """Newest event per `check` from one source's append-only audit log.
 
     `identity` is a fact about the source, so every unit inherits it. `support`
     is a judgment about one claim in one unit: with `unit_name` given, only
@@ -170,7 +152,6 @@ def read_audit_log(refs_dir: Path, key: str, unit_name: str | None = None) -> di
     midterm would silently mark the final paper's different claim as reviewed.
     `unit_name=None` (the --library view) accepts support from any unit.
     """
-    p = refs_dir / "audit" / f"{key}.jsonl"
     latest: dict[str, dict] = {}
     if p.exists():
         for line in p.read_text(encoding="utf-8").splitlines():
@@ -222,7 +203,7 @@ def read_frontmatter(md_path: Path) -> dict:
 def marker_offset(md_path: Path) -> int:
     """``printed_page = physical_marker + marker_offset``. 0 when unset — pdf2md's
     physical page markers (1..N) are then assumed to equal printed page numbers.
-    Set it in refs/<key>.md frontmatter when the source's printed pages are offset
+    Set it in the transcript's frontmatter when the source's printed pages are offset
     from the physical PDF sequence (journal articles, Statutes-at-Large, Fed. Reg.)."""
     try:
         return int(read_frontmatter(md_path).get("marker_offset"))
@@ -230,21 +211,17 @@ def marker_offset(md_path: Path) -> int:
         return 0
 
 
-def has_local_original(archive_dir: Path, key: str) -> bool:
-    return archive_dir.is_dir() and any(
-        (archive_dir / f"{key}{ext}").exists() for ext in ARCHIVE_EXTS)
-
-
-def compute_state(key, info, refs_dir, archive_dir, cites, unit_name=None) -> dict:
-    md = refs_dir / f"{key}.md"
+def compute_state(entry: Entry, cites, unit_name=None) -> dict:
+    key, src = entry.key, Source(entry.tier, entry.key)
+    md = src.text
     ft = classify_fulltext(md)
     prov = provenance_line(md)
-    audit = read_audit_log(refs_dir, key, unit_name)
+    audit = read_audit_log(src.log, unit_name)
     identity = (audit.get("identity") or {}).get("verdict")   # or None
     support = (audit.get("support") or {}).get("verdict")     # or None
     return {
-        "found": {"title", "year"} <= info["fields"],
-        "downloaded": has_local_original(archive_dir, key)
+        "found": {"title", "year"} <= field_names(entry.text),
+        "downloaded": bool(src.originals())
                       or any(m in prov for m in DOWNLOADED_MARKERS),
         "transcribed": ft == "fulltext",
         "audited": identity == "genuine",
@@ -281,34 +258,39 @@ def _canonical_lines(text: str) -> list[str]:
     return out
 
 
-def audit_append_only_check(refs_dir: Path) -> int:
+def log_key(path: str) -> str | None:
+    """The key a committed audit log belongs to, by its present or pre-migration path."""
+    p = Path(path)
+    if p.name == LOG and p.parent.name not in NOT_KEYS:
+        return p.parent.name
+    return p.stem if p.suffix == ".jsonl" and p.parent.name == "audit" else None
+
+
+def audit_append_only_check(tier: Path) -> int:
     """``--audit``: enforce the append-only rule (docs/bib-lifecycle.md §Rules) by
-    diffing every ``refs/audit/<key>.jsonl`` against its committed ``HEAD`` blob.
+    diffing every committed audit log of the tier against the working tree.
     A committed line may never be modified or removed — only new lines appended.
+    Logs are matched by key, not by path: `./fw refs migrate` moves a log into
+    its source's folder, and a move is not an edit.
     Returns the number of tampered files (0 = clean)."""
-    audit_dir = refs_dir / "audit"
-    tl = _git(refs_dir if refs_dir.is_dir() else Path.cwd(), "rev-parse", "--show-toplevel")
+    tl = _git(tier if tier.is_dir() else Path.cwd(), "rev-parse", "--show-toplevel")
     if tl.returncode != 0:
         print("--audit: not a git repository — no HEAD to diff against, nothing to enforce.")
         return 0
     repo_root = Path(tl.stdout.strip())
-
-    def rel(p: Path) -> str:
-        return os.path.relpath(p.resolve(), repo_root.resolve()).replace(os.sep, "/")
-
-    audit_rel = rel(audit_dir)
-    head_ls = _git(repo_root, "ls-tree", "-r", "--name-only", "HEAD", "--", audit_rel)
-    head_files = {ln for ln in head_ls.stdout.splitlines() if ln.endswith(".jsonl")}
-    wt_files = {rel(p) for p in audit_dir.glob("*.jsonl")} if audit_dir.is_dir() else set()
+    refs_rel = os.path.relpath((tier / "refs").resolve(), repo_root.resolve()).replace(os.sep, "/")
+    head_ls = _git(repo_root, "-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", "HEAD", "--", refs_rel)
+    head_files = {ln: log_key(ln) for ln in head_ls.stdout.splitlines() if log_key(ln)}
 
     violations = []
-    for path in sorted(head_files | wt_files):
+    for path, key in sorted(head_files.items()):
         show = _git(repo_root, "show", f"HEAD:{path}")
         committed = _canonical_lines(show.stdout) if show.returncode == 0 else []
         if not committed:
-            continue  # new file (no committed history to protect) → all-append, allowed
+            continue
         wt_path = repo_root / path
-        key = Path(path).stem
+        if not wt_path.exists():
+            wt_path = Source(tier, key).log
         if not wt_path.exists():
             violations.append((key, f"deleted from working tree — {len(committed)} committed line(s) lost"))
             continue
@@ -322,7 +304,7 @@ def audit_append_only_check(refs_dir: Path) -> int:
             violations.append((key, f"committed line {edited} was modified (history rewrite, not an append)"))
 
     if violations:
-        print("APPEND-ONLY VIOLATIONS — a committed refs/audit/<key>.jsonl line was edited or removed:")
+        print("APPEND-ONLY VIOLATIONS — a committed audit line was edited or removed:")
         for key, why in violations:
             print(f"  @{key}  ({why})")
         print(f"\n{len(violations)} audit log(s) violate append-only. A correction is a NEW line with a "
@@ -347,31 +329,28 @@ def main() -> None:
             assert_arg = a.split("=", 1)[1]
     croot = course_root()
     lib = library(croot)
-    lib_bib, lib_refs = lib / "references.bib", lib / "refs"
     library_view = "--library" in flags
 
     if library_view:
         root, unit_name = lib, None
-        bib_files = [lib_bib]
+        tiers = [lib]
         cite_roots = list_units(croot)          # "cited" = cited by any unit
     else:
         root = resolve_unit(argv[0] if argv else None)
         unit_name = root.name
-        bib_files = [root / "references.bib", lib_bib]
+        tiers = [root, lib]
         cite_roots = [root]
-    bib_files = [b for b in bib_files if b.exists()]
-    if not bib_files:
-        print(f"ERROR: no references.bib in {rel(root, croot)}/ or library/")
+    found = [e for t in tiers for e in tier_entries(t)]
+    if not found:
+        print(f"ERROR: no bibliography entry in {rel(root, croot)}/ or library/")
         sys.exit(1)
 
-    refs_dir = root / "refs"
-    print(f"Checking bib sources: {', '.join(rel(b, croot) for b in bib_files)}")
     print(f"Scope: {'library (all units)' if library_view else 'unit ' + rel(root, croot)}\n")
 
     # --audit: standalone append-only integrity guard over the per-key logs,
-    # in both tiers — a promoted source's history lives in library/refs/audit/.
+    # in both tiers — a promoted source's history lives in library/.
     if "--audit" in flags:
-        bad = sum(audit_append_only_check(d) for d in {refs_dir, lib_refs})
+        bad = sum(audit_append_only_check(t) for t in {root, lib})
         sys.exit(1 if bad else 0)
 
     cites: dict = {}
@@ -380,19 +359,14 @@ def main() -> None:
             cites.setdefault(k, []).extend(v)
 
     # Each key's home tier decides where its transcript and audit log are read.
-    entries, home = {}, {}
-    for b in bib_files:
-        for k, info in parse_bib_keys(b).items():
-            if k in entries:
-                continue                        # duplicates are check-citations' job
-            entries[k], home[k] = info, b.parent / "refs"
+    entries: dict[str, Entry] = {}
+    for e in found:
+        entries.setdefault(e.key, e)            # duplicates are check-citations' job
     if not library_view:
         # A library entry this unit never cites is another unit's business.
-        entries = {k: v for k, v in entries.items()
-                   if home[k] != lib_refs or k in cites}
+        entries = {k: e for k, e in entries.items() if e.tier != lib or k in cites}
 
-    states = {k: compute_state(k, entries[k], home[k], home[k] / "archive", cites, unit_name)
-              for k in sorted(entries)}
+    states = {k: compute_state(entries[k], cites, unit_name) for k in sorted(entries)}
 
     misident, missing, stub_locator = [], [], []
     stub_bare, unaudited, not_reviewed = [], [], []
@@ -499,7 +473,7 @@ def main() -> None:
              misident, lambda r: f"  @{r[0]}  (identity = {r[1]})")
     if missing:
         errors += len(missing)
-        sect("MISSING FULL TEXT (cited, but no refs/<key>.md):", missing, lambda k: f"  @{k}")
+        sect("MISSING FULL TEXT (cited, but no transcript):", missing, lambda k: f"  @{k}")
     if unbacked:
         errors += len(unbacked)
         sect("UNBACKED PAGE LOCATORS (page cite whose source is not audited-genuine):",
@@ -513,7 +487,7 @@ def main() -> None:
         sect("CITED STUB — advisory (bare whole-work cite of a right-work-but-thin source):",
              stub_bare, lambda k: f"  @{k}  ({provenance_line(states[k]['_md']).split('provenance:')[-1].strip()[:56]})")
     if unaudited:
-        sect("CITED BUT UNAUDITED — advisory (no refs/audit/<key>.jsonl identity verdict):",
+        sect("CITED BUT UNAUDITED — advisory (no identity verdict in the audit log):",
              unaudited, lambda k: f"  @{k}")
     if not_reviewed and "--lifecycle" in flags:
         print("CITED BUT NOT REVIEWED=backed — advisory (claim-support review pass not yet run):")
@@ -527,7 +501,7 @@ def main() -> None:
             per_key[k] = per_key.get(k, 0) + 1
         print("UNVERIFIED LOCATORS — advisory (genuine source; cited page falls outside the "
               "marker range — map printed↔physical with `marker_offset:` frontmatter in "
-              "refs/<key>.md, or cite by ¶/section):")
+              "the transcript, or cite by ¶/section):")
         for k, c in sorted(per_key.items()):
             print(f"  @{k}  ({c} locator{'s' if c > 1 else ''})")
         print()

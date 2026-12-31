@@ -23,7 +23,7 @@ format:
     urlcolor: blue
     citecolor: black
 
-bibliography: references.bib
+bibliography: _bib-all.bib  # written by ./fw build
 csl: {{FW}}/assets/chicago-fullnote-bibliography.csl
 lang: zh-TW
 

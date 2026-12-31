@@ -15,7 +15,7 @@
 | 檢查引用 | `./fw check-citations <unit>`、`./fw check-bib <unit>` |
 | 口試簡報 | `./fw talk-init <unit> --name <場次> --model proposal/proposal.qmd` |
 
-計畫書放在論文 unit 的 `proposal/` 之下，不另開 unit。理由：計畫書通過後就改寫成論文第一章，它引用的是同一份 `references.bib` 與 `refs/`，受同一份 `DECISIONS.md` 約束；分成兩個 unit，來源要全部搬到共用層，決定也要記兩份。
+計畫書放在論文 unit 的 `proposal/` 之下，不另開 unit。理由：計畫書通過後就改寫成論文第一章，它引用的是同一份 `refs/`，受同一份 `DECISIONS.md` 約束；分成兩個 unit，來源要全部搬到共用層，決定也要記兩份。
 
 `proposal/_quarto.yml` 與 `_preamble.tex` 由建置指令依論文的範本產生，所以計畫書的引用格式、字型與標題層級預設和論文相同。這兩個檔每次建置都重寫，手改會被蓋掉，不要手改。`cover.tex` 歸作者，建置不會覆寫。
 

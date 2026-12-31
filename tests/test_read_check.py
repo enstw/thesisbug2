@@ -99,12 +99,12 @@ class QuotationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             unit = root / "units" / "01-paper-x"
-            (unit / "refs").mkdir(parents=True)
-            (root / "library" / "refs").mkdir(parents=True)
-            (unit / "refs" / "chen2024.md").write_text(
+            for folder in (unit / "refs/chen2024", unit / "refs/wang2021", root / "library/refs/wang2021"):
+                folder.mkdir(parents=True)
+            (unit / "refs" / "chen2024" / "text.md").write_text(
                 "認知作戰的核心不在於說服，\n而在於使對手喪失「判斷真偽」的能力。這是第一句。\n", encoding="utf-8")
-            (unit / "refs" / "wang2021.md").write_text("货币是权力的延伸。\n", encoding="utf-8")
-            (root / "library" / "refs" / "wang2021.tc.md").write_text("貨幣是權力的延伸。\n", encoding="utf-8")
+            (unit / "refs" / "wang2021" / "text.md").write_text("货币是权力的延伸。\n", encoding="utf-8")
+            (root / "library" / "refs" / "wang2021" / "text.tc.md").write_text("貨幣是權力的延伸。\n", encoding="utf-8")
             os.environ["FW_COURSE_ROOT"] = str(root)
             self.addCleanup(os.environ.pop, "FW_COURSE_ROOT")
             recs = read_check.paragraph_records(
@@ -116,7 +116,7 @@ class QuotationTests(unittest.TestCase):
             self.assertEqual([text[s:e] for s, e in recs[0]["quotes"]],
                              ["「認知作戰的核心不在於說服……喪失『判斷真偽』的能力」", "「貨幣是權力的延伸」"])
             self.assertEqual([(text[q["s"]:q["e"]], q["cite"], q["refs"]) for q in recs[0]["translations"]],
-                             [("「失去辨別力」", "[^1]", ["units/01-paper-x/refs/chen2024.md"]),
+                             [("「失去辨別力」", "[^1]", ["units/01-paper-x/refs/chen2024/text.md"]),
                               ("「貨幣是一種承諾」", "[@smith2020, p. 9]", [])])
 
 class GlossaryTests(unittest.TestCase):
@@ -230,7 +230,7 @@ class CommandTests(unittest.TestCase):
         # quotation is in its transcript, across a line and a page break.
         with tempfile.TemporaryDirectory() as tmp:
             picks, report = self.quoting_unit(Path(tmp).resolve(), {
-                "units/01-paper-x/refs/smith2020.md":
+                "units/01-paper-x/refs/smith2020/text.md":
                     "**[Page 3 start]**\n\n美元的地位日益\n\n**[Page 4 start]**\n\n鈣化，難以撼動。\n"})
             # 鈣化 also occurs in the author's own words, so that occurrence is the one kept.
             self.assertEqual([x["text"] for x in picks], ["鈣化", "同構接合"])
@@ -245,13 +245,13 @@ class CommandTests(unittest.TestCase):
         # is the manuscript's and a reader's pick there is a rewrite item.
         with tempfile.TemporaryDirectory() as tmp:
             picks, report = self.quoting_unit(Path(tmp).resolve(), {
-                "library/refs/smith2020.md": "**[Page 3 start]**\n\nThe dollar's role is increasingly calcified.\n"})
+                "library/refs/smith2020/text.md": "**[Page 3 start]**\n\nThe dollar's role is increasingly calcified.\n"})
             self.assertEqual([x["text"] for x in picks], ["「日益鈣化」", "鈣化", "同構接合"])
             self.assertEqual(picks[0]["translation"], {"quote": "「日益鈣化」", "cite": "[@smith2020, p. 3]",
-                                                       "refs": ["library/refs/smith2020.md"]})
+                                                       "refs": ["library/refs/smith2020/text.md"]})
             self.assertNotIn("translation", picks[2])
             self.assertIn("自譯引文內的片段 2 處照常列入", report)
-            self.assertIn("「日益鈣化」 [@smith2020, p. 3] → `library/refs/smith2020.md`：「日益鈣化」〔a〕；鈣化〔a〕", report)
+            self.assertIn("「日益鈣化」 [@smith2020, p. 3] → `library/refs/smith2020/text.md`：「日益鈣化」〔a〕；鈣化〔a〕", report)
             self.assertNotIn("不列入", report)
 
     def test_a_quotation_with_no_transcript_to_compare_stays_in(self):

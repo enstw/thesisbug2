@@ -22,7 +22,7 @@ fragments that occur verbatim in their paragraph, counts how often each one
 occurs in the whole manuscript, and writes `<dir>/report.md` and
 `<dir>/picks.json`. A quotation is recognised from its citation
 (`cited_quotes`), and `prompts` looks each one up in the transcript of the
-work it cites (`refs/<key>.md`). One found there word for word is the source's
+work it cites. One found there word for word is the source's
 wording, or a published translation's: a fragment picked inside it is set
 aside and listed on its own, because no rewrite may change it. One not found
 there is the manuscript's own translation, so its fragments stay in the
@@ -49,6 +49,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _paths import course_root, library, manuscript_files, rel, resolve_unit  # noqa: E402
+from _sources import Source  # noqa: E402
 
 CJK = re.compile(r"[一-鿿]")
 NOT_A_PARAGRAPH = ("#", "|", ":::", "![", "{{<", ">", ": ", "$$", "```", "~~~", "<")
@@ -168,18 +169,18 @@ def note_keys(note: str, defs: dict[str, str]) -> list[str]:
 
 class Sources:
     """The transcripts a unit's citations point at: its own refs/, then the
-    course library's; `<key>.tc.md` is the Traditional reading copy of a
+    course library's; `text.tc.md` is the Traditional reading copy of a
     Simplified source, and a quotation may follow either script."""
 
     def __init__(self, unit: Path):
-        self.dirs = [unit / "refs", library() / "refs"]
+        self.tiers = [unit, library()]
         self.squeezed: dict[Path, str] = {}
 
     def holds(self, quotation: str, keys: list[str]) -> tuple[bool, list[str]]:
         """Whether one cited transcript has every piece of the quotation word
         for word, and the transcripts that were there to compare."""
-        files = [f for k in dict.fromkeys(keys) for d in self.dirs
-                 for f in (d / f"{k}.md", d / f"{k}.tc.md") if f.is_file()]
+        files = [f for k in dict.fromkeys(keys) for src in (Source(t, k) for t in self.tiers)
+                 for f in (src.text, src.reading_copy) if f.is_file()]
         pieces = [p for p in map(squeeze, QUOTE_GAP.split(quotation)) if p]
         for f in files:
             if f not in self.squeezed:

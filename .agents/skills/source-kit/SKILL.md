@@ -11,17 +11,17 @@ description: >
 
 # source-kit — source acquisition + stable summary + audit
 
-Owns everything between *"a citation key exists in `<unit>/references.bib`"* and
+Owns everything between *"a citation key exists in `<unit>/refs/`"* and
 *"the claim it supports is verified against local fulltext."* The pipeline:
 
 ```
 acquire → store → identity audit → stable summary → [select for a task] → support review
-                    ↘ record verdicts to refs/audit/<key>.jsonl, ratchet the level (§8)
+                    ↘ record verdicts to refs/<key>/audit.jsonl, ratchet the level (§8)
 ```
 
 ## When to use
 
-- A new entry is added to `<unit>/references.bib` and its fulltext must be saved.
+- A new source is added and its fulltext must be saved.
 - A think-tank / CDN URL won't fetch (403, "Just a moment…", challenge page).
 - Building a claim-to-source map before an evidence-heavy draft.
 - Writing or correcting a per-source summary that later agents use to judge
@@ -39,51 +39,92 @@ acquire → store → identity audit → stable summary → [select for a task] 
 
 ## 0. Where a source lives — unit first, library on reuse
 
+**One source, one folder.** Everything known about a source is in
+`refs/<key>/`, the way a skill is a folder with its own `SKILL.md`:
+
+| File | Holds |
+| :--- | :--- |
+| `source.bib` | its one bibliography entry, with any `% Direct report PDF:` comment above it. Without this file the source is not citable yet |
+| `SOURCE.md` | front matter, then the stable summary (§5) |
+| `text.md` | the transcript (`text.tc.md`: Traditional reading copy of a Simplified source) |
+| `audit.jsonl` | the append-only verdicts (§8) |
+| `<key>.pdf`, `<key>.html` … | the originals, untracked; they keep the key as their name because the Release holds them by name |
+
+`SOURCE.md` front matter, one `key: value` per line and no comments:
+
+```yaml
+---
+description: 結構性權力理論的起點；界定貨幣權力時用
+class: academic
+authority: 3
+---
+```
+
+`description` says in one line what the source is about and when to use it;
+`refs list` shows it, so it is what the next agent chooses by. Add `limits:`
+only when there is something to warn about (abstract only, figures relayed by
+the press), and `withdrawn:` only when the source is out of use. The remaining
+fields are the axes of §9.
+
+**There is no stored catalogue and no `references.bib`.** `./fw refs list
+[<unit>] [--find WORD ...] [--class C]` puts the catalogue together from the
+folders when you need it, and the build does the same for the bibliography. Do
+not write either to a file in the repo, because a stored copy is the second
+version that falls behind. Do not write down what a command can derive
+either (whether the full text is local, whether it is audited).
+
+**There is no archive folder.** A source that is out of use stays where it is
+and gets a `withdrawn:` line with the reason: `refs list` leaves it out
+(`--withdrawn` shows it) and `check-citations` refuses a citation of it.
+Deleting the line brings it back, and its audit history was never split.
+
+A course that still has `references.bib` is converted once with
+`./fw refs migrate` (`--check` first); every other command stops until then.
+
 A course repo has two tiers, and a source's files exist in exactly one of
 them:
 
 | Tier | Path | Holds |
 | :--- | :--- | :--- |
-| Unit | `<unit>/references.bib`, `<unit>/refs/` | sources only this unit uses — the default for anything new |
-| Library | `library/references.bib`, `library/refs/` | sources two or more units cite, and assigned course readings |
+| Unit | `<unit>/refs/<key>/` | sources only this unit uses — the default for anything new |
+| Library | `library/refs/<key>/` | sources two or more units cite, and assigned course readings |
 
-- **Look before you fetch.** Search `library/references.bib` and the other
-  units' bib files for the work first. Keys are unique across the course repo,
+- **Look before you fetch.** Search with `./fw refs list <unit> --find …` (it covers `library/` too) and the other
+  units' `refs/` for the work first. Keys are unique across the course repo,
   and `./fw check-citations` fails on a duplicate — a second copy of a source
   means a second, diverging audit history.
 - **New sources land in the unit.** Scans pull in many sources that never get
   cited; the library stays useful only if it holds what is actually shared.
-- **Promote on reuse:** `./fw refs promote <key>` moves the transcript, the
-  audit log, the bib entry, and the manifest line into `library/` in one
-  `git mv`. Run it when a second unit wants the source; never copy the files.
+- **Promote on reuse:** `./fw refs promote <key>` moves the source's folder
+  into `library/` and rewrites its manifest line. Run it when a second unit wants the source; never copy the files.
 - Below, `<unit>/refs/…` means the source's current home — read `library/refs/…`
   for a promoted source.
 
 ## 1. Acquire & store
 
-When a new entry lands in `<unit>/references.bib`, save its fulltext under
-`<unit>/refs/` so `para.` and `p.` locators can be verified during writing.
-Markdown (`<unit>/refs/<citation_key>.md`) is the preferred form.
+When you add `<unit>/refs/<key>/source.bib`, save its fulltext in the same
+folder so `para.` and `p.` locators can be verified during writing.
+Markdown (`<unit>/refs/<citation_key>/text.md`) is the preferred form.
 
 1. Fetch the source from the `url` or `doi` field in the bib entry.
-1. **PDFs** → `<unit>/refs/<citation_key>.pdf`. PDF→Markdown conversion is out of
+1. **PDFs** → `<unit>/refs/<citation_key>/<citation_key>.pdf`. PDF→Markdown conversion is out of
    scope here — use an available extractor that preserves page markers, with
    OCR when needed; **`pdf-to-markdown`** is an optional integration. Without
    extraction, retain the original and mark transcription pending rather than
    claiming fulltext has been verified.
 1. **Other types** (DOCX, HTML save, EPUB) → save the fulltext directly as
-   `<unit>/refs/<citation_key>.md`, preserving paragraph structure.
+   `<unit>/refs/<citation_key>/text.md`, preserving paragraph structure.
 1. **Paywalled, but the institution's library licenses it** → most journal articles a course needs are in this case, so try the library proxy before recording a source as inaccessible. The route is the **`authenticated-fetch`** skill (in older installs, tier 5 of `robust-web-fetch`): the agent downloads PDFs inside a signed-in browser session, merging chaptered ebooks. **Run `./fw check-login` before asking the author for anything:** exit 0 means a login recipe and a filled credential file already exist on this machine, so the author has done their part — sign in with the skill's stored-credential `login <site>` and download straight away, because stopping to ask someone who already set this up only stalls the unit until they come back. Ask the author to sign in by hand in the visible window only when the check exits 1, or when that one `login` attempt fails and the page it stopped on gives no cause you can fix (a login form whose own script had not finished is a recipe fault to fix, not a reason to ask). Open `<Library proxy><publisher-url>` using the `Library proxy` row of `COURSE.md`; when the row is missing, ask the author for their library's EZproxy login prefix and record it there, since every later unit needs it too. If the skill is unavailable, ask the author to download the file by hand. A landing page that says the institution has no access means exactly that — fall back to the next branch rather than retrying.
-1. **Paywalled / inaccessible** → create `<unit>/refs/<citation_key>.md` noting
+1. **Paywalled / inaccessible** → create `<unit>/refs/<citation_key>/text.md` noting
    that, with whatever metadata is available (title, abstract, etc.). Do **not**
    fabricate content.
 
 **Originals are not tracked in git.** The raw fulltext files (`*.pdf`, `*.epub`,
-`*.html`) under `<unit>/refs/` are gitignored; their bytes live in a GitHub
+`*.html`) in the source folders are gitignored; their bytes live in a GitHub
 Release managed by `./fw refs-snapshot`, pinned by the committed
 `library/refs/MANIFEST.tsv` (one manifest and one Release for the whole course:
-path relative to the course root + sha256 + release tag). Transcripts (`*.md`)
-and audit logs (`audit/*.jsonl`) stay in git.
+path relative to the course root + sha256 + release tag). Everything else in the folder
+is in git.
 
 - After fetching a new original: `./fw refs-snapshot push`, then commit
   the updated `MANIFEST.tsv` alongside the bib/transcript change.
@@ -96,17 +137,12 @@ and audit logs (`audit/*.jsonl`) stay in git.
   are immutable — a `MODIFIED` verdict means something is wrong; investigate,
   never re-push over it silently.
 
-Two live tracking files are scaffolded into `<unit>/refs/` — they hold the full
-conventions, so follow them rather than duplicating here. If a unit lacks them
-(it predates the scaffold, or sources are landing in `library/refs/` first),
-copy them from `.framework/assets/scaffold/refs/` before the first fetch, so
-the fetch has somewhere to record what it learned:
-
-- **`DOWNLOADS.md`** — the job queue: what's still to fetch, why each blocked
-  entry is blocked, Wayback snapshot IDs, and which robust-web-fetch tier won.
-- **`README.md`** — current retention: what is *now* local (full text / PDF /
-  landing-page-only / inaccessible / deprecated). Do not track PDF→Markdown
-  progress here; that's pdf2md's concern.
+`<unit>/refs/DOWNLOADS.md` is the job queue: what is still to fetch, why each
+blocked entry is blocked, Wayback snapshot IDs, and which robust-web-fetch tier
+won. It holds the full conventions, so follow it rather than duplicating them
+here. If a unit lacks it, copy it from `.framework/assets/scaffold/refs/` before
+the first fetch, so the fetch has somewhere to record what it learned. What is
+already local is not written down anywhere: `./fw refs list` reports it.
 
 ## 2. Blocked downloads and institutional login
 
@@ -158,8 +194,8 @@ fetching:
    classifications that are really abstract shells.
 1. Record **both** URLs: citation URL (landing page) in the bib `url =`; direct
    asset URL as a `% Direct report PDF: <url>` comment above the entry and in
-   `DOWNLOADS.md`. In `README.md`, distinguish `Landing page markdown` from
-   `Full text markdown` — landing-page-only is *not* full text.
+   `DOWNLOADS.md`. A saved landing page is a
+   stub, *not* full text: give the transcript `local_status: stub`.
 
 ## 4. Bib metadata
 
@@ -170,10 +206,10 @@ or your fetch date. Snapshot IDs live in `DOWNLOADS.md` Notes, not in the bib.
 ## 5. Stable per-source summary — source proxy, not task draft
 
 Once the newest identity verdict is `genuine`, write one complete summary at
-`<unit>/notes/<key>.md` (or the unit that is doing the reading when the source
-lives in `library/`). It is a **stable proxy for the work**: later agents read
+the body of `<unit>/refs/<key>/SOURCE.md` (`library/refs/<key>/SOURCE.md` for a
+promoted source). It is a **stable proxy for the work**: later agents read
 it first to judge whether the source is relevant and to find the original
-passage quickly, then verify the passage in `refs/<key>.md` or the PDF before
+passage quickly, then verify the passage in `refs/<key>/text.md` or the PDF before
 citing. The summary is not itself a citable source and never replaces that
 final support check.
 
@@ -233,8 +269,8 @@ afterward.
      substitute for incident or policy facts.
 1. Confirm each central claim has ≥1 source that is reachable, correctly titled,
    and precise enough for the claim being made.
-1. Record retention status in `<unit>/refs/README.md` (full text / PDF only /
-   source-role note / inaccessible / deprecated).
+1. Record what limits a source's use in the `limits:` line of its `SOURCE.md`
+   (abstract only, figures relayed by the press, the issuer's own account).
 1. If the audit changes the actual corpus, update the **title, methodology,
    bibliography, and comparison dimensions together** before expanding the draft.
 1. When a source contributes a framework but you reject part of its argument
@@ -245,14 +281,13 @@ afterward.
 ## 7. Source review — AFTER drafting
 
 Reviewing references means cross-reading each cited claim against the local
-`<unit>/refs/<key>.md`/`.pdf` — **not** just running `check-citations.py`. The
+`<unit>/refs/<key>/text.md`/`.pdf` — **not** just running `check-citations.py`. The
 script confirms keys resolve; it does not confirm the source supports the claim.
 
 1. For each citation, open the ref file and locate the supporting passage. If the
    local file is a landing-page abstract (not the report body), treat support as
    **unverified** until the report PDF is fetched (§3).
-1. Watch for silent gaps: landing-page md mislabeled `Full text markdown` in
-   `README.md`, citation URLs that now redirect elsewhere, or `date =` fields
+1. Watch for silent gaps: a landing page whose transcript says `local_status: fulltext`, citation URLs that now redirect elsewhere, or `date =` fields
    that no longer match the source's current update timestamp.
 1. Run **cite-check** (`./fw check-citations <unit>`) **last**, as a
    consistency pass — never as the only review.
@@ -260,7 +295,7 @@ script confirms keys resolve; it does not confirm the source supports the claim.
 ## 8. Recording verdicts & the bib-quality ratchet — `/bib_audit`
 
 The audit (§6) and review (§7) produce **judgments**, not just prose. Record each
-as an append-only line in the per-key log `<unit>/refs/audit/<key>.jsonl` — one file
+as an append-only line in the per-key log `<unit>/refs/<key>/audit.jsonl` — one file
 per source, never rewritten (a correction is a new line with a later `ts`). This
 is the machine source of truth `./fw check-bib` reads; there is no
 consolidated report. Full model + schema: `docs/bib-lifecycle.md`.
@@ -301,7 +336,7 @@ you did; once committed, the file is append-only with no exceptions.
    level (L1 has-local-text → L2 genuine-identity → L3 locators-backed → L4
    claims-supported).
 1. For each blocking key, **actually open the transcript** and judge. Fan-out is
-   safe: one subagent per key, each appends to its own `audit/<key>.jsonl` — the
+   safe: one subagent per key, each appends to its own `audit.jsonl` — the
    per-key partition means concurrent auditors never conflict.
 1. Append the verdict line(s). **Honesty guard — before you may write
    `identity: genuine`:** confirm the transcript's title/container matches the
@@ -318,14 +353,13 @@ check-bib answers whether a source *backs* the claim made from it. It cannot
 answer whether that source is the right **kind** of thing to be carrying the
 claim: a party's press release backs its own quoted figure perfectly and is
 still the wrong place to rest a finding. That judgment has nowhere to be
-derived from, so it is written by hand into `<unit>/bib-scores.yml` — each key
+derived from, so it is written by hand into the front matter of `SOURCE.md` — each key
 scored 0–3 on `authority`, `fitness`, `load`, `independence`, and
-`recency_fit` (`./fw score-bib --help` has the axis definitions and the
-sidecar's format; `library/bib-scores.yml` holds the same axes for promoted
-sources, and a unit's entry wins axis by axis because `load` is a fact about
-one manuscript).
+`recency_fit` (`./fw score-bib --help` has the axis definitions). For a source in
+`library/`, a unit writes its own `load` in `<unit>/bib-scores.yml`, which wins
+axis by axis, because `load` is a fact about one manuscript.
 
-`./fw score-bib <unit>` turns the sidecar into a portfolio view (class,
+`./fw score-bib <unit>` turns these into a portfolio view (class,
 perspective, year band, language, citation concentration by source family) and
 five worklists. Act on them in this order:
 
@@ -340,6 +374,6 @@ five worklists. Act on them in this order:
 
 Run it after an audit round rather than per key: it is a view of the whole set,
 and the portfolio half only means something once most keys are scored. A key
-with no sidecar entry scores 0 on every axis but `recency_fit`, so it surfaces
+with no scores counts 0 on every axis but `recency_fit`, so it surfaces
 in PARK / CUT instead of passing unnoticed — score the keys the argument rests
 on first.

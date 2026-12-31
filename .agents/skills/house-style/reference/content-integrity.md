@@ -19,7 +19,7 @@ and the paper engines all quote this one file).
    keep the deck/paper language consistent with the source unless asked otherwise.
 
 6. **Borrowed wording is marked, everything else is reworded.** When you
-   summarise or restate a source from `<unit>/refs/<key>.md`, either quote it
+   summarise or restate a source from `<unit>/refs/<key>/text.md`, either quote it
    (「…」 or a block quote, with `[@key, p. N]`) or put it fully in your own
    sentence structure and vocabulary. A sentence lifted from the transcript
    with a citation but no quotation marks is still plagiarism under a
@@ -30,7 +30,7 @@ and the paper engines all quote this one file).
 
    <example>
    (Illustrative key and text — not a real source.)
-   Source (`refs/chen2024.md`, [Page 12]): 「認知作戰的核心不在於說服，而在於
+   Source (`refs/chen2024/text.md`, [Page 12]): 「認知作戰的核心不在於說服，而在於
    使對手喪失判斷真偽的能力。」
 
    Wrong — lifted, cited but unmarked:

@@ -13,7 +13,7 @@
 - **`apa-zh-TW.csl`**（中文文獻列＋全文夾註）與 **`apa-zh-TW-en.csl`**（西文文獻列）都由 `apa.csl` 衍生，共同改動：夾註頁碼不加 p.／頁；年代欄只印年，網頁、新聞與未標型別條目的月日接在網站名之後；期刊「卷 (期), pp. x-y」／「卷（期），頁x-y」；專書論文編者姓前名後；學位論文〔類別〕後接校名；頁碼範圍連字號；`annote` 欄附於條目末作 `[英譯]`。中文版另：全形標點、作者以「、」相連（不用 &）、無斜體、術語 頁／編／譯／版／載於／未註明／等人。
 - **`multibib.lua`**（thesisbug2 修改版）依 `bibliography-csl`／`bibliography-lang` 對每一列各自跑 citeproc：zh 列用中文 CSL＋`zh-TW-u-co-stroke`（筆劃序），en 列用西文 CSL＋`en-US`。
 - **`cite-lang.lua`** 在 citeproc 之後把拉丁字母開頭的夾註改回半形：`(Jervis, 1999, 94)`、`(Allen & Goldston, 2024)`、`(Stuster et al., 2018, 417-418)`、`(n.d.)`；中文的維持 `（陳欣之，2010，25-40）`、`（蔡佳泓、俞振華，2011，74）`、`（黃秀端等人，2020，37）`。合引以第一筆的語言決定外括號與分隔。
-- **`./fw build`** 合併兩層 `references.bib`，依 `langid` 寫出 `_bib-zh`／`_bib-en`（.bib 與 .json；json 供 citeproc 讀，避免 pandoc 讀 .bib 時把英文題名改成 sentence case），均為建置產物不進版控。漏 `langid` 者依題名文字判斷並在建置訊息點名。
+- **`./fw build`** 合併兩層來源的 `source.bib`，依 `langid` 寫出 `_bib-zh`／`_bib-en`（.bib 與 .json；json 供 citeproc 讀，避免 pandoc 讀 .bib 時把英文題名改成 sentence case），均為建置產物不進版控。漏 `langid` 者依題名文字判斷並在建置訊息點名。
 
 | 目標（§3–§7） | 現況 | 備註 |
 | :--- | :--- | :--- |

@@ -21,7 +21,7 @@ book:
 # The reference list is 中文文獻 (筆劃序, full-width punctuation) then 西文文獻
 # (A–Z, English terms): multibib runs citeproc once per list with its own CSL
 # and locale; cite-lang then gives each in-text citation the punctuation of its
-# own language. ./fw build writes _bib-zh.bib / _bib-en.bib from references.bib
+# own language. ./fw build writes _bib-zh.bib / _bib-en.bib from the sources
 # by each entry's langid. Details: assets/templates/paper/citation-style.md (shared by paper and thesis).
 citeproc: false          # the multibib filter runs citeproc per bibliography
 validate-yaml: false     # allow the bibliography map below

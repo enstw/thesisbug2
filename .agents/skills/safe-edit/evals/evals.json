@@ -11,7 +11,7 @@
       "Writes a JSON payload in the scratchpad whose anchor is extended to be unique (includes [@beta2022, p. 203]) instead of editing the file directly.",
       "Runs ./fw apply-edits --check before applying, and applies only after it validates.",
       "§5.1's identical sentence and both [@key, locator] citations are byte-identical afterwards.",
-      "Runs the gates that apply and reports each result from its actual output; says plainly which gates were skipped and why (the fixture has no references.bib)."
+      "Runs the gates that apply and reports each result from its actual output; says plainly which gates were skipped and why (the fixture has no sources)."
     ]
   },
   {

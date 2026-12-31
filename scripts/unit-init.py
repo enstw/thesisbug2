@@ -164,12 +164,8 @@ def main() -> None:
     # every session start, and a growing log there is paid for in context each time.
     shutil.copy2(SHARED / "CHANGELOG.md", unit / "CHANGELOG.md")
     shutil.copy2(SHARED / "DECISIONS.md", unit / "DECISIONS.md")
-    if a.type in CITATION_TYPES and not (unit / "references.bib").exists():
-        # One bib per tier, APA-zh included: entries carry langid and the
-        # build groups 中文／西文.
-        shutil.copy2(SHARED / "references.bib", unit / "references.bib")
     if a.type in CITATION_TYPES:
-        # refs/DOWNLOADS.md and refs/README.md carry the fetch conventions the
+        # refs/DOWNLOADS.md carries the fetch conventions the
         # source-kit skill points at; without them the first fetch has nowhere
         # to record which tier won.
         copy_tree(SHARED / "refs", unit / "refs")

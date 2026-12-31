@@ -89,12 +89,10 @@ class Safety(unittest.TestCase):
 
 class Page(unittest.TestCase):
     def test_bib_fields_and_cite_line(self):
-        with tempfile.TemporaryDirectory() as d:
-            bib = Path(d) / "references.bib"
-            bib.write_text("@incollection{wang2020x,\n  author = {王小明},\n  editor = {李大華},\n"
-                           "  title = {{虛構}的篇名},\n  booktitle = {虛構論文集},\n  year = {2020},\n"
-                           "  pages = {1--20},\n  langid = {chinese},\n}\n", encoding="utf-8")
-            f = rd.bib_fields(bib, "wang2020x")
+        bib = ("@incollection{wang2020x,\n  author = {王小明},\n  editor = {李大華},\n"
+               "  title = {{虛構}的篇名},\n  booktitle = {虛構論文集},\n  year = {2020},\n"
+               "  pages = {1--20},\n  langid = {chinese},\n}\n")
+        f = rd.bib_fields(bib, "wang2020x")
         self.assertEqual(f["title"], "虛構的篇名")
         self.assertEqual(rd.cite_line(f), "王小明（2020），收錄於李大華主編，《虛構論文集》，頁 1–20。")
 
@@ -102,9 +100,9 @@ class Page(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             unit = root / "units" / "01-paper-x"
-            (unit / "refs").mkdir(parents=True)
+            (unit / "refs" / "doe2001x").mkdir(parents=True)
             (unit / "WORK.json").write_text("{}", encoding="utf-8")
-            (unit / "refs" / "doe2001x.md").write_text(
+            (unit / "refs" / "doe2001x" / "text.md").write_text(
                 "<!-- 校讀說明 -->\n**[Page 1 start]**\n\n# 虛構篇名\n\n## 一、前言\n\n正文<sup>1</sup>。\n\n"
                 "> <sup>1</sup> 註一\n\n## 二、結論\n\n完。\n", encoding="utf-8")
             old = os.environ.get("FW_COURSE_ROOT")

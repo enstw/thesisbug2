@@ -16,7 +16,7 @@ whether it is the right *kind* of source to be carrying that claim at all.
 Neither answer implies the other: a party's press release can back its own
 quoted figure perfectly and still be the wrong thing to hang a finding on.
 
-Axes (0-3), judged by hand and kept in the `bib-scores.yml` sidecar:
+Axes (0-3), judged by hand and kept in the front matter of the source's SOURCE.md:
 
   authority     3 peer-reviewed / university press / official primary document
                 2 established working-paper series (NBER/BIS/IMF), IGO and
@@ -54,13 +54,13 @@ It only ranks; the WORKLISTS are the actionable output:
 
 ## The sidecar, and why `load` is the one axis per unit
 
-`bib-scores.yml` sits beside the `references.bib` it scores, one per tier:
-`<unit>/bib-scores.yml` and `library/bib-scores.yml`. A unit's entry overrides
-the library's axis by axis, because four of the axes are facts about the source
-that every unit inherits, while `load` is a fact about *one manuscript* — the
-same source can anchor the final paper and be background in the midterm. Same
-split as the audit log, where an `identity` line carries no unit and a `support`
-line must.
+Four of the axes are facts about the source that every unit inherits, while
+`load` is a fact about *one manuscript* — the same source can anchor the final
+paper and be background in the midterm. Same split as the audit log, where an
+`identity` line carries no unit and a `support` line must. A source in a unit
+keeps all its axes in its own SOURCE.md. For one in library/, a unit writes its
+own `load` in `<unit>/bib-scores.yml`, whose entry overrides SOURCE.md axis by
+axis.
 
 Format is a strict YAML subset — two-space indent, `key: value`, full-line `#`
 comments, no inline comments, no quoting — parsed here so the framework keeps
@@ -89,33 +89,27 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _paths import course_root, library, rel, resolve_unit  # noqa: E402
+from _sources import NOTE, Source, entries as tier_entries, front_matter  # noqa: E402
 
 AXES = ("authority", "fitness", "load", "independence", "recency_fit")
 DEFAULTS = {"recency_fit": 3}
 SIDECAR = "bib-scores.yml"
+SCORE_FIELDS = {*AXES, "class", "perspective", "note"}
 
 
-def parse_bib(path: Path) -> dict[str, dict]:
-    """Minimal .bib parser: key -> {type, year, title}."""
-    entries: dict[str, dict] = {}
-    key = None
-    for line in path.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"@(\w+)\{([^,]+),", line.strip())
-        if m:
-            key = m.group(2).strip()
-            entries[key] = {"type": m.group(1).lower(), "year": None, "title": ""}
-            continue
-        if key is None:
-            continue
+def parse_entry(text: str) -> dict:
+    """year and title of one raw bib entry."""
+    out: dict = {"year": None, "title": ""}
+    for line in text.splitlines():
         fm = re.match(r"\s*(year|title)\s*=\s*\{(.*)\},?\s*$", line)
         if fm:
             field, val = fm.group(1), fm.group(2).rstrip("},").strip()
             if field == "year":
                 ym = re.search(r"\d{4}", val)
-                entries[key]["year"] = int(ym.group()) if ym else None
+                out["year"] = int(ym.group()) if ym else None
             else:
-                entries[key]["title"] = val
-    return entries
+                out["title"] = val
+    return out
 
 
 def parse_sidecar(path: Path) -> tuple[dict, dict[str, dict]]:
@@ -179,29 +173,38 @@ def main() -> None:
     lib = library(root)
 
     # Library first, unit second: the unit's own judgment wins, axis by axis.
-    tiers = [(lib / "references.bib", lib / SIDECAR), (unit / "references.bib", unit / SIDECAR)]
     bib: dict[str, dict] = {}
     home: dict[str, Path] = {}
     scores: dict[str, dict] = {}
     sidecars: list[Path] = []
-    for bib_file, sidecar in tiers:
-        if bib_file.is_file():
-            for key, info in parse_bib(bib_file).items():
-                bib.setdefault(key, info)          # duplicates are check-citations' job
-                home.setdefault(key, bib_file.parent)
+    in_folders = 0
+    for tier in (lib, unit):
+        for e in tier_entries(tier):
+            if e.key in bib:
+                continue                           # duplicates are check-citations' job
+            bib[e.key], home[e.key] = parse_entry(e.text), tier
+            meta = front_matter(Source(tier, e.key).note)
+            if "description" in meta:
+                meta["note"] = meta["description"]
+            axes = {k: int(v) if v.isdigit() else v
+                    for k, v in meta.items() if k in SCORE_FIELDS}
+            if axes.keys() & {*AXES}:
+                in_folders += 1
+                scores[e.key] = axes
+        sidecar = tier / SIDECAR
         if sidecar.is_file():
             sidecars.append(sidecar)
             for key, axes in parse_sidecar(sidecar)[1].items():
                 scores.setdefault(key, {}).update(axes)
 
     if not bib:
-        sys.exit(f"no references.bib in {rel(unit, root)}/ or {rel(lib, root)}/")
-    if not sidecars:
-        print(f"no {SIDECAR} yet for {rel(unit, root)}.\n\n"
-              f"The axes are judgments, so there is nothing to derive them from: write\n"
-              f"{rel(unit / SIDECAR, root)} by hand (see this command's --help for the\n"
-              "format and what each axis means), scoring the keys that carry the argument\n"
-              "first. Keys with no entry score 0 on every axis but recency_fit.")
+        sys.exit(f"no bibliography entry in {rel(unit, root)}/ or {rel(lib, root)}/")
+    if not scores:
+        print(f"no source of {rel(unit, root)} is scored yet.\n\n"
+              "The axes are judgments, so there is nothing to derive them from: write them\n"
+              f"by hand in the front matter of refs/<key>/{NOTE} (see this command's --help\n"
+              "for what each axis means), scoring the keys that carry the argument first.\n"
+              "Keys with no scores count 0 on every axis but recency_fit.")
         return
 
     cites = count_citations(unit)
@@ -211,7 +214,7 @@ def main() -> None:
     missing = [k for k in keys if k not in scores]
     extra = sorted(set(scores) - set(keys))
     if missing:
-        print(f"⚠ {len(missing)} bib key(s) with no {SIDECAR} entry: {', '.join(missing)}")
+        print(f"⚠ {len(missing)} bib key(s) with no scores: {', '.join(missing)}")
     if extra:
         print(f"⚠ {len(extra)} {SIDECAR} key(s) not in scope for this unit: {', '.join(extra)}")
 
@@ -232,7 +235,8 @@ def main() -> None:
     total_cites = sum(r["n"] for r in rows)
     print(f"BIB QUALITY PROFILE — {rel(unit, root)} · {len(rows)} entries · "
           f"{total_cites} citations")
-    print("Axes: " + " · ".join(rel(s, root) for s in sidecars) + "  (facts: derived)\n")
+    places = ([f"{NOTE} of {in_folders} source(s)"] if in_folders else []) + [rel(s, root) for s in sidecars]
+    print("Axes: " + " · ".join(places) + "  (facts: derived)\n")
 
     def dist(field: str, weight: str | None = None) -> list[tuple[str, int]]:
         c: Counter = Counter()

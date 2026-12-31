@@ -45,9 +45,9 @@ When a citation supports a specific point or datum, mark the position precisely:
 as `(key?)` and still succeed; the other three findings are reported only by
 this command.
 
-The command checks all `<unit>/**/*.qmd` against both tiers — `<unit>/references.bib`
-and `library/references.bib` — and reports four things (APA-zh units use the
-same single bib; entries carry `langid` and the build groups 中文／西文):
+The command checks all `<unit>/**/*.qmd` against both tiers — the
+sources of the unit and of `library/` — and reports six things (in APA-zh units
+entries carry `langid` and the build groups 中文／西文):
 
 | Class | Meaning | Fails build? |
 | :--- | :--- | :--- |
@@ -55,13 +55,15 @@ same single bib; entries carry `langid` and the build groups 中文／西文):
 | **Unused** | bib entry never cited | no (warning) |
 | **Incomplete** | bib entry missing `author` / `title` / `year` | yes |
 | **Duplicate** | same key in two places in the course repo — two units, or a unit and `library/` — so one source has two diverging audit histories; fix with `./fw refs promote <key>` | yes |
+| **Misnamed** | `refs/<name>/source.bib` holds a key other than `<name>`, so no command finds its files | yes |
+| **Withdrawn** | cited, but the source's `SOURCE.md` says `withdrawn: <why>` | yes |
 
 ## What it does NOT do
 
 It confirms citation keys resolve to bib entries; it does **not** confirm the
 source actually supports the claim, nor that locators point at the right page.
 Run this **last**, as a consistency pass — the substantive review (cross-reading
-each claim against `<unit>/refs/<key>.md`) is **source-kit** § Source review. A
+each claim against `<unit>/refs/<key>/text.md`) is **source-kit** § Source review. A
 green `check-citations.py` over unverified sources is a false sense of safety.
 
 Backs the `/check_cite` macro.

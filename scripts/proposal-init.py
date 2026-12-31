@@ -8,7 +8,7 @@ cover.tex (the cover page), then build it with ``./fw build <unit> --proposal``.
 
 The proposal lives inside the thesis unit, not in a unit of its own, because
 it is the thesis's first chapter in the making: it cites the same
-references.bib and refs/, answers to the same DECISIONS.md, and is rewritten
+refs/, answers to the same DECISIONS.md, and is rewritten
 into chapter one after the defence. A separate unit would need every shared
 source promoted to the library and every decision kept twice.
 

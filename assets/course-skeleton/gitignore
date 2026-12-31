@@ -2,6 +2,7 @@
 _output/
 **/_quarto.yml
 **/_preamble.tex
+**/_bib-all.bib
 **/_bib-zh.bib
 **/_bib-en.bib
 **/_bib-zh.json
@@ -10,14 +11,13 @@ _output/
 *_files/
 
 # Raw source originals are kept in a GitHub Release (./fw refs-snapshot), not in git
-# (see .framework/docs/DESIGN.md § Sources); transcripts (refs/*.md, *.tc.md) and
+# (see .framework/docs/DESIGN.md § Sources); transcripts (refs/<key>/text.md, text.tc.md) and
 # audit logs are committed, which is why course repos stay private.
-**/refs/archive/
-**/refs/*.pdf
-**/refs/*.epub
-**/refs/*.html
-**/refs/*.htm
-**/refs/*.docx
+**/refs/*/*.pdf
+**/refs/*/*.epub
+**/refs/*/*.html
+**/refs/*/*.htm
+**/refs/*/*.docx
 
 # Agent-local and OS files
 .claude/*

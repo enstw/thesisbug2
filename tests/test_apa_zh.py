@@ -16,6 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("build", REPO / "scripts/build.py")
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
+import _sources  # noqa: E402 — on the path once build is loaded
 
 ZH = textwrap.dedent("""
     @article{chen_2010,
@@ -86,7 +87,9 @@ class ApaZhSelectionTests(unittest.TestCase):
         self.unit = self.root / "units" / "01-thesis-x"
         (self.unit / "chapters").mkdir(parents=True)
         (self.unit / "chapters" / "01-a.qmd").write_text("# A\n", encoding="utf-8")
-        (self.unit / "references.bib").write_text(ZH + EN, encoding="utf-8")
+        for key, entry in _sources.split_entries(ZH + EN):
+            (self.unit / "refs" / key).mkdir(parents=True)
+            (self.unit / "refs" / key / "source.bib").write_text(entry, encoding="utf-8")
 
     def test_thesis_with_apa_zh_uses_variant_template_and_splits_bib(self):
         work = {"type": "thesis", "title": "T", "author": "A", "date": "2026-01-01", "citation": "apa-zh"}

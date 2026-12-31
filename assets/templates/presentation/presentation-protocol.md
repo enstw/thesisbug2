@@ -13,7 +13,7 @@ a unit decision file.
 
 | Part | Where it is defined | Owns |
 | :--- | :--- | :--- |
-| Stable source summary | `source-kit` § Stable per-source summary | `<unit>/notes/<key>.md` |
+| Stable source summary | `source-kit` § Stable per-source summary | `<unit>/refs/<key>/SOURCE.md` |
 | Presentation Model | § Choosing the Model | `guide.qmd`, `paper.qmd`, or files declared by `talk.json` |
 | Backup knowledge (speaker notes) | § Speaker notes | `<unit>/speaker-notes.md`: numbered knowledge points K/Q |
 | Controller: angle and flow | `deck-plan` | `<talk>/points.md`, `<talk>/storyboard.md`, content shapes |
@@ -201,7 +201,7 @@ rendered references are required in the deck, use the Quarto Beamer fallback.**
 
 In a root presentation unit, use `<unit>/presentation.qmd` when the HTML deck is a poor fit:
 
-- You need Pandoc citation processing from `<unit>/references.bib`.
+- You need Pandoc citation processing from the unit's sources.
 - You need Beamer/LaTeX output for a formal academic venue, or the `_output/<unit>-presentation.pdf` naming.
 - You are on a machine without a browser to print from.
 

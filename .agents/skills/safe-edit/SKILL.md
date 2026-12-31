@@ -122,10 +122,10 @@ what a source is made to say. The file stays untouched while you wait.
   audit verdicts valid).
 - A genuinely new claim from an already-backed fulltext is allowed in body
   chapters, but each quote must be grep-verified against the
-  source's `refs/<key>.md` transcript (in the unit, or in `library/` once
+  source's `refs/<key>/text.md` transcript (in the unit, or in `library/` once
   promoted), the locator mapped via the `[Page N start]` markers, and a `support`
   entry carrying this unit's name appended to the source's
-  `refs/audit/<key>.jsonl`, recording what was verified.
+  `refs/<key>/audit.jsonl`, recording what was verified.
 - Party or conflicted sources keep their framing markers (指控／認定／官方所稱／
   據某機構／依媒體轉述), so a reader can always tell an allegation from a
   finding.

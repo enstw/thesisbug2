@@ -3,18 +3,20 @@
 
     ./fw check-citations [<unit>]
 
-A unit's citations resolve against two tiers: its own references.bib and the
-course's library/references.bib (sources shared by two or more units). Keys
+A unit's citations resolve against two tiers: its own sources and the course's
+library/ (sources shared by two or more units), read through scripts/_sources.py. Keys
 are unique across the whole course repo, so the same key in two places — two
 units, or a unit and the library — fails: one source would have two diverging
 audit histories. The fix is `./fw refs promote <key>`.
 
 Reports, for the unit:
-  DUPLICATE   a key that lives in more than one bib file of the course   (fails)
-  BROKEN      cited but in neither the unit's bib nor the library         (fails)
+  DUPLICATE   a key that lives in more than one place in the course       (fails)
+  MISNAMED    refs/<name>/source.bib holding a key other than <name>      (fails)
+  BROKEN      cited but in neither the unit's sources nor the library     (fails)
+  WITHDRAWN   cited, but its SOURCE.md says `withdrawn: <why>`            (fails)
   INCOMPLETE  a bib entry this unit owns or cites lacks author/editor,
               title, or year                                              (fails)
-  UNUSED      in the unit's own bib but never cited                       (warning)
+  UNUSED      among the unit's own sources but never cited                (warning)
 
 Library entries this unit does not cite are not reported as unused: they are
 there for other units.
@@ -29,35 +31,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _paths import (citation_files, course_root, library, list_units, rel,  # noqa: E402
                     resolve_unit, usage_on_help)
+from _sources import ENTRY, Entry, Source, entries, field_names, front_matter  # noqa: E402
 
 CITATION_RE = re.compile(r"(?<![\w@])@([a-zA-Z0-9_:.-]+)")
 # Quarto cross-references share the @ syntax but are not citations.
 CROSSREF_PREFIXES = ("fig-", "tbl-", "sec-", "eq-", "lst-", "thm-", "lem-", "cor-",
                      "prp-", "cnj-", "def-", "exm-", "exr-", "sol-", "rem-")
-BIB_NAME = "references.bib"
-
-
-def parse_bib_keys(bib_path: Path) -> dict[str, dict]:
-    """Extract citation keys and their field names from a .bib file."""
-    entries: dict[str, dict] = {}
-    current_key = None
-    current_fields: set[str] = set()
-    for line in bib_path.read_text(encoding="utf-8").splitlines():
-        if line.lstrip().startswith("%"):
-            continue
-        m = re.match(r"@(\w+)\{(.+?),", line)
-        if m:
-            if current_key:
-                entries[current_key] = {"fields": current_fields}
-            current_key = m.group(2).strip()
-            current_fields = set()
-            continue
-        m = re.match(r"\s*(\w+)\s*=", line)
-        if m and current_key:
-            current_fields.add(m.group(1).lower())
-    if current_key:
-        entries[current_key] = {"fields": current_fields}
-    return entries
 
 
 def find_cited_keys(unit: Path) -> dict[str, list[str]]:
@@ -81,12 +60,12 @@ def find_cited_keys(unit: Path) -> dict[str, list[str]]:
     return cited
 
 
-def missing_fields(info: dict) -> list[str]:
-    missing = {"author", "title", "year"} - info["fields"]
+def missing_fields(fields: set[str]) -> list[str]:
+    missing = {"author", "title", "year"} - fields
     # Edited volumes carry editor instead of author; biblatex uses date for year.
-    if "author" in missing and "editor" in info["fields"]:
+    if "author" in missing and "editor" in fields:
         missing.discard("author")
-    if "year" in missing and "date" in info["fields"]:
+    if "year" in missing and "date" in fields:
         missing.discard("year")
     return sorted(missing)
 
@@ -96,34 +75,26 @@ def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     root = course_root()
     unit = resolve_unit(args[0] if args else None)
-    lib_bib = library(root) / BIB_NAME
-    unit_bib = unit / BIB_NAME
+    lib = library(root)
 
-    # Every bib file in the course, so a key living in two places is caught
-    # no matter which unit the check was started from.
-    all_bibs = [u / BIB_NAME for u in list_units(root)] + [lib_bib]
-    if unit_bib not in all_bibs:
-        all_bibs.append(unit_bib)
-    all_bibs = [b for b in all_bibs if b.is_file()]
-
-    if not all_bibs:
-        print(f"ERROR: no {BIB_NAME} anywhere in this course")
+    # Every tier in the course, so a key living in two places is caught no
+    # matter which unit the check was started from.
+    tiers = list_units(root)
+    if unit not in tiers:
+        tiers.append(unit)
+    where: dict[str, list[Entry]] = {}
+    for tier in [*tiers, lib]:
+        for e in entries(tier):
+            where.setdefault(e.key, []).append(e)
+    if not where:
+        print("ERROR: no bibliography entry anywhere in this course")
         sys.exit(1)
-    # A unit with no bib of its own is fine: it may cite only the library —
+    # A unit with no source of its own is fine: it may cite only the library —
     # or a source still sitting in another unit, which BROKEN then points at.
 
-    where: dict[str, list[Path]] = {}
-    entries: dict[str, dict] = {}
-    for bib in all_bibs:
-        for key, info in parse_bib_keys(bib).items():
-            where.setdefault(key, []).append(bib)
-            info["file"] = bib
-            entries.setdefault(key, info)
+    print(f"Unit:    {rel(unit, root)}\n")
 
-    print(f"Unit:    {rel(unit, root)}")
-    print("Bibs:    " + ", ".join(rel(b, root) for b in (unit_bib, lib_bib) if b.is_file()) + "\n")
-
-    visible = {k for k, files in where.items() if unit_bib in files or lib_bib in files}
+    visible = {k for k, es in where.items() if any(e.tier in (unit, lib) for e in es)}
     cited = find_cited_keys(unit)
     errors = 0
 
@@ -131,35 +102,53 @@ def main() -> None:
     if duplicates:
         errors += len(duplicates)
         print("DUPLICATE KEYS (one source, more than one home — promote it):")
-        for key, files in sorted(duplicates.items()):
-            print(f"  @{key}  in " + " and ".join(rel(f, root) for f in files))
+        for key, es in sorted(duplicates.items()):
+            print(f"  @{key}  in " + " and ".join(rel(e.file, root) for e in es))
             print(f"      fix: ./fw refs promote {key}")
+        print()
+
+    misnamed = [e for es in where.values() for e in es
+                if e.file.name == ENTRY and e.file.parent.name != e.key]
+    if misnamed:
+        errors += len(misnamed)
+        print("MISNAMED SOURCES (the folder name must be the key, or no command finds its files):")
+        for e in misnamed:
+            print(f"  @{e.key}  in {rel(e.file, root)}")
         print()
 
     broken = {k: v for k, v in cited.items() if k not in visible}
     if broken:
         errors += len(broken)
-        print("BROKEN CITATIONS (cited, but in neither this unit's bib nor the library):")
+        print("BROKEN CITATIONS (cited, but in neither this unit's sources nor the library):")
         for key, files in sorted(broken.items()):
             line = f"  @{key}  <- {', '.join(files)}"
             if key in where:  # it exists, but in another unit
-                line += f"   (lives in {rel(where[key][0], root)} — ./fw refs promote {key})"
+                line += f"   (lives in {rel(where[key][0].tier, root)} — ./fw refs promote {key})"
             print(line)
         print()
 
-    own = {k for k, files in where.items() if unit_bib in files}
+    withdrawn = {k: why for k in cited if k in visible
+                 if (why := front_matter(Source(where[k][0].tier, k).note).get("withdrawn"))}
+    if withdrawn:
+        errors += len(withdrawn)
+        print("WITHDRAWN SOURCES (taken out of use, still cited):")
+        for key, why in sorted(withdrawn.items()):
+            print(f"  @{key}  <- {', '.join(cited[key])}   ({why})")
+        print()
+
+    own = {k for k, es in where.items() if any(e.tier == unit for e in es)}
     unused = sorted(own - set(cited))
     if unused:
-        print("UNUSED ENTRIES (in this unit's bib but never cited):")
+        print("UNUSED ENTRIES (this unit's sources, never cited):")
         for key in unused:
             print(f"  @{key}")
         print()
 
     incomplete = []
     for key in sorted(own | (set(cited) & visible)):
-        miss = missing_fields(entries[key])
+        miss = missing_fields(field_names(where[key][0].text))
         if miss:
-            incomplete.append(f"  {key}: missing {', '.join(miss)}  ({rel(entries[key]['file'], root)})")
+            incomplete.append(f"  {key}: missing {', '.join(miss)}  ({rel(where[key][0].file, root)})")
     if incomplete:
         errors += len(incomplete)
         print("MISSING REQUIRED FIELDS (author/editor, title, year/date):")

@@ -33,10 +33,10 @@ class ReportIncludeTests(unittest.TestCase):
         (self.unit / "WORK.json").write_text('{"type": "presentation"}', encoding="utf-8")
         (self.root / "units" / "02-paper-other" / "WORK.json").write_text('{"type": "paper"}', encoding="utf-8")
         self.env = dict(os.environ, FW_COURSE_ROOT=str(self.root))
-        self.write("references.bib",
-                   "@article{inc2020a,\n  author = {A},\n  title = {T},\n  year = {2020},\n}\n"
-                   "@article{dead2020b,\n  author = {B},\n  title = {T},\n  year = {2020},\n}\n"
-                   "@article{backup2020c,\n  author = {C},\n  title = {T},\n  year = {2020},\n}\n")
+        for key in ("inc2020a", "dead2020b", "backup2020c"):
+            (self.unit / "refs" / key).mkdir()
+            self.write(f"refs/{key}/source.bib",
+                       f"@article{{{key},\n  author = {{A}},\n  title = {{T}},\n  year = {{2020}},\n}}\n")
         self.write("draft.qmd",
                    "# 導言\n\n<!-- 停用：{{< include notes/b.md >}} -->\n\n"
                    "{{< include notes/a.md >}}\n\n{{< include ../02-paper-other/x.md >}}\n")
@@ -83,12 +83,13 @@ class ReportIncludeTests(unittest.TestCase):
     def test_check_zh_variants_reads_the_units_prose_but_not_sources_or_logs(self):
         self.write("notes/standalone.md", f"沒被收進 Model 的筆記{VARIANT}。\n")
         self.write("storyboard.md", f"| 1 | 分鏡{VARIANT} |\n")
-        self.write("refs/source.md", f"轉錄保留原文{VARIANT}。\n")
+        self.write("refs/inc2020a/text.md", f"轉錄保留原文{VARIANT}。\n")
+        self.write("refs/inc2020a/SOURCE.md", f"---\nclass: academic\n---\n摘要{VARIANT}。\n")
         self.write("PROGRESS.md", f"紀錄引用原文{VARIANT}。\n")
         r = self.run_fw("check-zh-variants.py", "01-presentation-talk")
         self.assertEqual(r.returncode, 1)
         flagged = {Path(line.split(":")[0]).name for line in r.stdout.splitlines() if VARIANT in line}
-        self.assertEqual(flagged, {"standalone.md", "storyboard.md"})
+        self.assertEqual(flagged, {"standalone.md", "storyboard.md", "SOURCE.md"})
 
 
 if __name__ == "__main__":

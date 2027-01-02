@@ -95,6 +95,16 @@ them:
   means a second, diverging audit history.
 - **New sources land in the unit.** Scans pull in many sources that never get
   cited; the library stays useful only if it holds what is actually shared.
+- **Adding a source and citing it are two decisions.** Add it (write
+  `source.bib`) on your own judgment, without asking the author source by
+  source, once the full text is read, its identity is `genuine`, it bears on
+  the unit's topic, and it passes whatever quality rules the course has;
+  report each one in a line. Put flaws in `limits:`, naming what may not be
+  cited. Ask first when the course's rules make the source an exception, or
+  when an author or the integrity of the research is in doubt. Citing is
+  decided while writing: cite what helps the argument, after the support check
+  (§7). Nothing obliges a manuscript to cite every entry, so the cost of an
+  unused one is small, and the check that matters is the one at the citation.
 - **Promote on reuse:** `./fw refs promote <key>` moves the source's folder
   into `library/` and rewrites its manifest line. Run it when a second unit wants the source; never copy the files.
 - Below, `<unit>/refs/…` means the source's current home — read `library/refs/…`
@@ -369,11 +379,13 @@ five worklists. Act on them in this order:
 1. **POSITION-EVIDENCE CHECK** — load-bearing and from a party to the events.
    The fix is usually in the prose, not the bib: frame the claim as that
    party's position or action rather than as neutral fact.
-1. **TRANSCRIPTION RISK**, **STALE RISK**, **PARK / CUT** — keep the 轉述／轉引
-   flags, re-date what is presented as current, drop what nothing cites.
+1. **TRANSCRIPTION RISK**, **STALE RISK** — keep the 轉述／轉引 flags, re-date
+   what is presented as current.
+1. **UNCITED** — nothing to fix: candidates for later writing. Add a
+   `withdrawn:` line only when there is a reason not to use the source.
 
 Run it after an audit round rather than per key: it is a view of the whole set,
 and the portfolio half only means something once most keys are scored. A key
 with no scores counts 0 on every axis but `recency_fit`, so it surfaces
-in PARK / CUT instead of passing unnoticed — score the keys the argument rests
+in UNCITED instead of passing unnoticed — score the keys the argument rests
 on first.

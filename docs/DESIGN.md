@@ -261,6 +261,7 @@ flowchart LR
 Rules:
 
 1. **New sources land in the unit.** Topic scouting and literature scans pull in many sources that are never cited. Defaulting to the library would bury the shared sources in noise.
+1. **Adding a source and citing it are separate decisions.** The agent adds a source on its own judgment once it has been read, is audited `genuine` and passes the course's quality rules; it asks only about exceptions and doubts about an author or the integrity of the research. Asking source by source stalls the reading, and an unused entry costs little, because `check-citations` only lists it and the support check happens at the citation. `score-bib` therefore lists uncited sources as `UNCITED`, with no action asked for.
 1. **Keys are unique across the whole course repo.** `check-citations` fails when a key appears in two units, or in a unit and the library, and tells the author to promote. This is how a duplicate fetch is caught.
 1. **`./fw refs promote <key>` moves the source's folder** into `library/`, with `git mv` so history follows. It validates before it touches anything. When the key already sits in more than one place (a duplicate fetch), it keeps one copy and merges the audit logs line by line, because every line is a judgment someone made; it refuses when any other file differs, since two transcripts of one key usually means one is the wrong document. `./fw refs where <key>` shows a key's home and which units cite it.
 1. **Assigned course readings go straight into `library/`.** They will be cited by more than one unit.

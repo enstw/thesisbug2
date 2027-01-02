@@ -2,7 +2,7 @@
 """Bib source-management gate + lifecycle tracker.
 
 Complements ``check-citations.py``. That script is the *consistency* gate (keys
-resolve, format is clean, nothing unused). This one is the *source-backing* gate
+resolve, format is clean). This one is the *source-backing* gate
 and the *lifecycle* view — is every cited source actually on disk as usable full
 text, has its identity and claim-support been judged, and do its page locators
 resolve?

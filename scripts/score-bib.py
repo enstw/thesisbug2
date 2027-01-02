@@ -5,7 +5,7 @@
 
 The third view of a bibliography, beside the two gates:
 
-    ./fw check-citations   consistency — keys resolve, format clean, none unused
+    ./fw check-citations   consistency — keys resolve, format clean
     ./fw check-bib         backing     — fulltext on disk, identity and support
                                          audited, page locators covered
     ./fw score-bib         quality     — how good is each source for the role it
@@ -50,7 +50,7 @@ It only ranks; the WORKLISTS are the actionable output:
   POSITION-EVIDENCE CHECK   load>=2 and independence<=1
   TRANSCRIPTION RISK        fitness<=2 and load>0
   STALE RISK                recency_fit<=1
-  PARK / CUT                load==0
+  UNCITED                   load==0
 
 ## The sidecar, and why `load` is the one axis per unit
 
@@ -294,7 +294,8 @@ def main() -> None:
              "original publishes")
     worklist("STALE RISK", lambda r: r["recency_fit"] <= 1,
              "data presented as current may have aged out")
-    worklist("PARK / CUT", lambda r: r["load"] == 0, "uncited — remove it or justify keeping it")
+    worklist("UNCITED", lambda r: r["load"] == 0,
+             "kept for later writing; no action needed")
 
     if args.table:
         print("\nFULL TABLE (sorted by composite /24)")
